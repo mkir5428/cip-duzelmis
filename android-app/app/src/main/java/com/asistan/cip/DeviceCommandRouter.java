@@ -12,29 +12,21 @@ final class DeviceCommandRouter {
         PICK_PHONE_FOR_SMS,
         DIAL_NUMBER,
         COMPOSE_SMS,
-        NAVIGATE,
-        OPEN_MUSIC,
-        OPEN_APP
+        OPEN_APP,
+        WEB_SEARCH,
+        OPEN_NAVIGATION,
+        PLAY_MUSIC
     }
 
     static final class Result {
         final Action action;
         final String phoneNumber;
-        final String destination;
-        final String appName;
+        final String payload;
 
-        private Result(Action action, String phoneNumber) {
+        private Result(Action action, String phoneNumber, String payload) {
             this.action = action;
             this.phoneNumber = phoneNumber;
-            this.destination = null;
-            this.appName = null;
-        }
-
-        private Result(Action action, String phoneNumber, String destination, String appName) {
-            this.action = action;
-            this.phoneNumber = phoneNumber;
-            this.destination = destination;
-            this.appName = appName;
+            this.payload = payload;
         }
     }
 
@@ -42,67 +34,93 @@ final class DeviceCommandRouter {
             Pattern.compile("^(?:ara|numarayi ara|numarayı ara)\\s+(\\+?[0-9][0-9\\s()-]{4,})$");
     private static final Pattern SMS_COMMAND =
             Pattern.compile("^sms\\s+(\\+?[0-9][0-9\\s()-]{4,})$");
-    private static final Pattern NAVIGATE_COMMAND =
-            Pattern.compile("^(?:yol tarifi|navigasyon|rota)\\s*[:;-]?\\s*(.+)$");
+    private static final Pattern SMS_WITH_TEXT_COMMAND =
+            Pattern.compile("^sms\\s+(\\+?[0-9][0-9\\s()-]{4,})\\s+(.+)$", Pattern.CASE_INSENSITIVE);
 
     private DeviceCommandRouter() {
     }
 
     static Result route(String input) {
         String command = WakeCommandParser.normalize(input);
-        String normalizedInput = command;
         if (command.equals("dosya sec") || command.equals("dosyalarimi ac")) {
-            return new Result(Action.OPEN_FILE, null);
+            return new Result(Action.OPEN_FILE, null, null);
         }
         if (command.equals("takvim etkinligi olustur") || command.equals("takvime etkinlik ekle")) {
-            return new Result(Action.CREATE_CALENDAR_EVENT, null);
+            return new Result(Action.CREATE_CALENDAR_EVENT, null, null);
         }
         if (command.equals("kisiyi ara") || command.equals("birini ara")) {
-            return new Result(Action.PICK_PHONE_TO_CALL, null);
+            return new Result(Action.PICK_PHONE_TO_CALL, null, null);
         }
         if (command.equals("sms gonder") || command.equals("mesaj gonder")) {
-            return new Result(Action.PICK_PHONE_FOR_SMS, null);
-        }
-        if (command.equals("muzik ac") || command.equals("müzik aç")
-                || command.equals("muzik oynatici ac") || command.equals("müzik çalar aç")) {
-            return new Result(Action.OPEN_MUSIC, null);
+            return new Result(Action.PICK_PHONE_FOR_SMS, null, null);
         }
 
-        Matcher navigate = NAVIGATE_COMMAND.matcher(normalizedInput);
-        if (navigate.matches()) {
-            String destination = navigate.group(1).trim();
-            if (!destination.isEmpty()) {
-                return new Result(Action.NAVIGATE, null, destination, null);
+        String normalizedInput = input.toLowerCase(Locale.ROOT);
+        Matcher dial = DIAL_COMMAND.matcher(normalizedInput);
+        if (dial.matches()) {
+            return new Result(Action.DIAL_NUMBER, dial.group(1).replaceAll("[^+0-9]", ""), null);
+        }
+        Matcher sms = SMS_COMMAND.matcher(normalizedInput);
+        if (sms.matches()) {
+            return new Result(Action.COMPOSE_SMS, sms.group(1).replaceAll("[^+0-9]", ""), null);
+        }
+        Matcher smsWithText = SMS_WITH_TEXT_COMMAND.matcher(normalizedInput);
+        if (smsWithText.matches()) {
+            String number = smsWithText.group(1).replaceAll("[^+0-9]", "");
+            String message = smsWithText.group(2).trim();
+            if (number.length() >= 5 && !message.isEmpty()) {
+                return new Result(Action.COMPOSE_SMS, number, message);
             }
         }
-        String appCommand = normalizedInput.trim();
-        if (appCommand.endsWith(" uygulamasını aç")) {
-            appCommand = appCommand.substring(0, appCommand.length() - " uygulamasını aç".length()).trim();
-        } else if (appCommand.endsWith(" uygulamasini aç")) {
-            appCommand = appCommand.substring(0, appCommand.length() - " uygulamasini aç".length()).trim();
-        } else if (appCommand.endsWith(" aç")) {
-            appCommand = appCommand.substring(0, appCommand.length() - 2).trim();
-        } else if (appCommand.endsWith(" ac")) {
-            appCommand = appCommand.substring(0, appCommand.length() - 3).trim();
-        } else {
-            appCommand = "";
-        }
-        if (appCommand.equals("haritalar") || appCommand.equals("harita")
-                || appCommand.equals("spotify") || appCommand.equals("youtube music")
-                || appCommand.equals("telefon") || appCommand.equals("mesaj")
-                || appCommand.equals("takvim") || appCommand.equals("dosya")
-                || appCommand.equals("kamera")) {
-            return new Result(Action.OPEN_APP, null, null, appCommand);
+
+        String search = afterPrefix(command,
+                "webde ara ", "internette ara ", "google da ara ", "arama yap ");
+        if (search != null) {
+            return new Result(Action.WEB_SEARCH, null, search);
         }
 
-        String rawNormalizedInput = input.toLowerCase(Locale.ROOT);
-        Matcher dial = DIAL_COMMAND.matcher(rawNormalizedInput);
-        if (dial.matches()) {
-            return new Result(Action.DIAL_NUMBER, dial.group(1).replaceAll("[^+0-9]", ""));
+        String navigation = afterPrefix(command,
+                "yol tarifi ", "navigasyon ", "haritalarda yol tarifi ",
+                "haritaya yol tarifi ");
+        if (navigation != null) {
+            return new Result(Action.OPEN_NAVIGATION, null, navigation);
         }
-        Matcher sms = SMS_COMMAND.matcher(rawNormalizedInput);
-        if (sms.matches()) {
-            return new Result(Action.COMPOSE_SMS, sms.group(1).replaceAll("[^+0-9]", ""));
+        if (command.equals("haritalari ac") || command.equals("harita ac")) {
+            return new Result(Action.OPEN_NAVIGATION, null, "");
+        }
+
+        String music = afterPrefix(command,
+                "muzik ac ", "sarki ac ", "spotify da ac ", "youtube muzikte ac ");
+        if (music != null) {
+            return new Result(Action.PLAY_MUSIC, null, music);
+        }
+        if (command.equals("muzik ac") || command.equals("muzigi ac")) {
+            return new Result(Action.PLAY_MUSIC, null, "");
+        }
+
+        String app = afterPrefix(command, "uygulama ac ", "uygulamayi ac ", "programi ac ");
+        if (app != null) {
+            return new Result(Action.OPEN_APP, null, app);
+        }
+        if (command.endsWith(" uygulamasini ac") || command.endsWith(" uygulamasi ac")) {
+            String suffix = command.endsWith(" uygulamasini ac")
+                    ? " uygulamasini ac" : " uygulamasi ac";
+            String appName = command.substring(0, command.length() - suffix.length()).trim();
+            if (!appName.isEmpty()) {
+                return new Result(Action.OPEN_APP, null, appName);
+            }
+        }
+        return null;
+    }
+
+    private static String afterPrefix(String input, String... prefixes) {
+        for (String prefix : prefixes) {
+            if (input.startsWith(prefix)) {
+                String result = input.substring(prefix.length()).trim();
+                if (!result.isEmpty()) {
+                    return result;
+                }
+            }
         }
         return null;
     }

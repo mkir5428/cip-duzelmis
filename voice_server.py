@@ -405,9 +405,9 @@ def tuya_ampul(acilsin: bool) -> str:
         if isinstance(yanit, dict) and yanit.get("success"):
             return "Ampulü açtım." if acilsin else "Ampulü kapattım."
         return f"Ampule komut gitti ama kabul edilmedi: {yanit}"
-    except Exception as e:
+    except Exception:
         log.exception("Tuya hatası")
-        return f"Ampule ulaşamadım: {e}"
+        return "Ampule şu an ulaşılamıyor. Biraz sonra tekrar deneyebilir misin?"
 
 
 # ==================== HAVA DURUMU (open-meteo, anahtarsız) ====================
@@ -674,6 +674,11 @@ def duz_metin(mesaj: str, durum: int = 200, basliklar: dict = None):
     if basliklar:
         baslik.update(basliklar)
     return mesaj, durum, baslik
+
+
+def saglayici_hatasi(ad: str, mesaj: str, durum: int = 200):
+    log.exception("%s hatası", ad)
+    return duz_metin(mesaj, durum)
 
 
 @app.before_request
@@ -1758,7 +1763,9 @@ def saglik():
 
 @app.route("/komut", methods=["GET", "POST"])
 def komut():
-    metin = request.values.get("text", "")
+    metin = (request.values.get("text", "") or "").strip()
+    if len(metin) > 20_000:
+        return duz_metin("Komut çok uzun. Lütfen daha kısa bir mesaj gönder.")
     gecmis = gecmisten_mesajlar(oturum_id())
     log.info("Komut alındı (karakter=%d, geçmiş=%d mesaj, profil=%d harf)", len(metin), len(gecmis), len(profil_metni()))
     if bellek_temizleme_istegi(metin):
@@ -1787,11 +1794,15 @@ def ses():
 
     try:
         metin = groq_transkript(veri, ad)
-    except Exception as e:
+    except Exception:
         log.exception("Groq hatası")
         if request.args.get("format") == "json":
-            return jsonify({"transkript": "", "cevap": f"Sesi anlayamadım: {e}", "temizlendi": False})
-        return duz_metin(f"Sesi anlayamadım: {e}")
+            return jsonify({
+                "transkript": "",
+                "cevap": "Sesi anlayamadım. Kayıt kısa veya sunucuya ulaşılamadı.",
+                "temizlendi": False,
+            })
+        return duz_metin("Sesi anlayamadım. Kayıt kısa veya sunucuya ulaşılamadı.")
 
     log.info("Ses transkripti alındı (karakter=%d)", len(metin))
     temizlik = bellek_temizleme_istegi(metin)
@@ -1827,9 +1838,8 @@ def cevir():
     try:
         sonuc = claude_sistem_gorevi(CEVIRI_GOREVI, f"{dil_adi} diline çevir:\n\n{metin}")
         return duz_metin(sonuc)
-    except Exception as e:
-        log.exception("Çeviri hatası")
-        return duz_metin(f"Çeviri başarısız: {e}")
+    except Exception:
+        return saglayici_hatasi("Çeviri", "Çeviri başarısız. Biraz sonra tekrar deneyebilir misin?")
 
 
 OZET_GOREVI = (
@@ -1856,9 +1866,8 @@ def ozet():
     try:
         sonuc = claude_sistem_gorevi(OZET_GOREVI, f"{talimat}\n\nMetin:\n{metin[:15000]}")
         return duz_metin(sonuc)
-    except Exception as e:
-        log.exception("Özet hatası")
-        return duz_metin(f"Özet başarısız: {e}")
+    except Exception:
+        return saglayici_hatasi("Özet", "Özet başarısız. Biraz sonra tekrar deneyebilir misin?")
 
 
 @app.route("/hava", methods=["GET"])
@@ -1871,9 +1880,8 @@ def hava():
         if not bilgi:
             return duz_metin(f"'{sehir}' diye bir yer bulamadım, şehir adını kontrol eder misin?")
         return duz_metin(bilgi)
-    except Exception as e:
-        log.exception("Hava hatası")
-        return duz_metin(f"Hava bilgisine ulaşamadım: {e}")
+    except Exception:
+        return saglayici_hatasi("Hava", "Hava bilgisine şu an ulaşılamıyor. Biraz sonra tekrar deneyebilir misin?")
 
 
 @app.route("/hesap", methods=["GET"])
@@ -1896,9 +1904,8 @@ def seslendir_rute():
     try:
         veri = edge_ses_uret(metin)
         return Response(veri, mimetype="audio/mpeg")
-    except Exception as e:
-        log.exception("edge-tts hatası")
-        return duz_metin(f"Ses üretilemedi: {e}")
+    except Exception:
+        return saglayici_hatasi("Edge-TTS", "Ses üretilemedi. Biraz sonra tekrar deneyebilir misin?")
 
 
 @app.route("/temizle", methods=["GET"])

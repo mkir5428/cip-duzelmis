@@ -1,4 +1,5 @@
 import json
+import io
 import os
 import unittest
 from types import SimpleNamespace
@@ -237,6 +238,38 @@ class KimlikDogrulamaTest(unittest.TestCase):
 
     def test_istek_boyutu_sinirlidir(self):
         self.assertEqual(voice_server.app.config["MAX_CONTENT_LENGTH"], 25_000_000)
+
+    def test_asiri_uzun_metin_komutu_reddeder(self):
+        with patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}):
+            response = self.client.get(
+                "/komut",
+                query_string={"text": "x" * 20001},
+                headers={"Authorization": "Bearer test-key"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Komut", response.get_data(as_text=True))
+        self.assertIn("uzun", response.get_data(as_text=True))
+
+    def test_ses_saglayici_hatasini_detaylariyle_dondurmez(self):
+        with (
+            patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}),
+            patch(
+                "voice_server.groq_transkript",
+                side_effect=RuntimeError("provider-secret-123"),
+            ),
+            patch.object(voice_server.log, "exception") as log_exception,
+        ):
+            response = self.client.post(
+                "/ses?format=json",
+                data={"file": (io.BytesIO(b"x" * 1000), "ses.m4a")},
+                content_type="multipart/form-data",
+                headers={"Authorization": "Bearer test-key"},
+            )
+
+        payload = response.get_json()
+        self.assertEqual(payload["transkript"], "")
+        self.assertNotIn("provider-secret-123", payload["cevap"])
+        log_exception.assert_called_once_with("Groq hatası")
 
 
 class GroqTest(unittest.TestCase):

@@ -41,17 +41,34 @@ public class DeviceCommandRouterTest {
     }
 
     @Test
-    public void routesNavigationMusicAndSupportedAppCommands() {
-        DeviceCommandRouter.Result navigation =
-                DeviceCommandRouter.route("yol tarifi Ankara Gar");
-        assertEquals(DeviceCommandRouter.Action.NAVIGATE, navigation.action);
-        assertEquals("ankara gar", navigation.destination);
+    public void routesSafeExternalActionsWithExplicitPayloads() {
+        assertEquals(DeviceCommandRouter.Action.WEB_SEARCH,
+                DeviceCommandRouter.route("webde ara hava durumu").action);
+        assertEquals("hava durumu",
+                DeviceCommandRouter.route("webde ara hava durumu").payload);
 
-        assertEquals(DeviceCommandRouter.Action.OPEN_MUSIC,
-                DeviceCommandRouter.route("müzik aç").action);
+        assertEquals(DeviceCommandRouter.Action.OPEN_NAVIGATION,
+                DeviceCommandRouter.route("yol tarifi Kadıköy").action);
+        assertEquals("kadikoy",
+                DeviceCommandRouter.route("yol tarifi Kadıköy").payload);
+
+        assertEquals(DeviceCommandRouter.Action.PLAY_MUSIC,
+                DeviceCommandRouter.route("müzik aç Sezen Aksu").action);
+        assertEquals("sezen aksu",
+                DeviceCommandRouter.route("müzik aç Sezen Aksu").payload);
+
         assertEquals(DeviceCommandRouter.Action.OPEN_APP,
-                DeviceCommandRouter.route("Spotify aç").action);
-        assertEquals("spotify",
-                DeviceCommandRouter.route("Spotify aç").appName);
+                DeviceCommandRouter.route("WhatsApp uygulamasını aç").action);
+        assertEquals("whatsapp",
+                DeviceCommandRouter.route("WhatsApp uygulamasını aç").payload);
+    }
+
+    @Test
+    public void smsWithTextKeepsNumberAndDraftMessage() {
+        DeviceCommandRouter.Result result =
+                DeviceCommandRouter.route("sms 05551234567 yarın görüşürüz");
+        assertEquals(DeviceCommandRouter.Action.COMPOSE_SMS, result.action);
+        assertEquals("05551234567", result.phoneNumber);
+        assertEquals("yarın görüşürüz", result.payload);
     }
 }

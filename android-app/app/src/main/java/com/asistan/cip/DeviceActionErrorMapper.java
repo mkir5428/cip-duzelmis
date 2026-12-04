@@ -18,18 +18,24 @@ final class DeviceActionErrorMapper {
         if (action == DeviceCommandRouter.Action.OPEN_FILE) {
             return "Dosya seçici açılamadı. Android dosya seçicisinin kullanılabilir olduğunu kontrol et.";
         }
-        if (action == DeviceCommandRouter.Action.NAVIGATE) {
-            return "Yol tarifi açılamadı. Harita uygulamasının kurulu ve kullanılabilir olduğunu kontrol et.";
-        }
-        if (action == DeviceCommandRouter.Action.OPEN_MUSIC) {
-            return "Müzik uygulaması açılamadı. Cihazında bir müzik uygulaması kurulu olmalı.";
-        }
-        if (action == DeviceCommandRouter.Action.OPEN_APP) {
-            return "Bu uygulama cihazda bulunamadı veya başlatılamadı.";
-        }
         if (action == DeviceCommandRouter.Action.DIAL_NUMBER) {
             return "Arama uygulaması açılamadı. Cihazındaki arama uygulamasını kontrol et.";
         }
-        return "Mesaj uygulaması açılamadı. Cihazındaki SMS uygulamasını kontrol et.";
+        if (action == DeviceCommandRouter.Action.COMPOSE_SMS) {
+            return "Mesaj uygulaması açılamadı. Cihazındaki SMS uygulamasını kontrol et.";
+        }
+        if (action == DeviceCommandRouter.Action.OPEN_APP) {
+            return "Uygulama açılamadı veya cihazda yüklü değil.";
+        }
+        if (action == DeviceCommandRouter.Action.WEB_SEARCH) {
+            return "Tarayıcıda arama açılamadı. Cihazındaki tarayıcıyı kontrol et.";
+        }
+        if (action == DeviceCommandRouter.Action.OPEN_NAVIGATION) {
+            return "Harita veya navigasyon uygulaması açılamadı.";
+        }
+        if (action == DeviceCommandRouter.Action.PLAY_MUSIC) {
+            return "Müzik uygulaması açılamadı veya desteklenen uygulama yüklü değil.";
+        }
+        return "İstenen cihaz işlemi açılamadı.";
     }
 }
