@@ -37,7 +37,6 @@ import android.util.Log;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -93,6 +92,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final ConversationHistory conversationHistory = ConversationHistory.shared();
     private SharedPreferences preferences;
+    private LinearLayout mainRoot;
     private LinearLayout conversation;
     private ScrollView conversationScroll;
     private EditText messageInput;
@@ -207,16 +207,17 @@ public final class MainActivity extends Activity {
 
     private void buildScreen() {
         LinearLayout root = new LinearLayout(this);
+        mainRoot = root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(12), dp(16), dp(12));
-        root.setBackgroundColor(0xFF080D14);
+        root.setBackgroundColor(0xFF09131B);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(20), dp(16), dp(16), dp(16));
+        header.setPadding(dp(20), dp(14), dp(14), dp(14));
         GradientDrawable headerBackground = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, new int[]{0xFF142333, 0xFF075F70});
+                GradientDrawable.Orientation.TL_BR, new int[]{0xFF234B59, 0xFF087F78});
         headerBackground.setCornerRadius(dp(26));
         header.setBackground(headerBackground);
         header.setElevation(dp(4));
@@ -242,40 +243,6 @@ public final class MainActivity extends Activity {
         header.addView(settings);
         root.addView(header);
 
-        LinearLayout wakeControls = new LinearLayout(this);
-        wakeControls.setGravity(Gravity.CENTER_VERTICAL);
-        wakeControls.setPadding(dp(14), dp(8), dp(8), dp(8));
-        wakeControls.setBackground(surfaceBackground());
-        wakeControls.setElevation(dp(2));
-        wakeIndicator = new TextView(this);
-        wakeIndicator.setText("●");
-        wakeIndicator.setTextSize(14);
-        wakeIndicator.setTextColor(0xFF607585);
-        wakeIndicator.setGravity(Gravity.CENTER);
-        wakeControls.addView(wakeIndicator, new LinearLayout.LayoutParams(dp(28), dp(48)));
-        wakeStatus = new TextView(this);
-        wakeStatus.setText(R.string.wake_status_off);
-        wakeStatus.setTextSize(13);
-        wakeStatus.setTextColor(0xFFB7C7D2);
-        wakeStatus.setMaxLines(2);
-        wakeStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        wakeControls.addView(wakeStatus, new LinearLayout.LayoutParams(0, -2, 1));
-        wakeWordButton = new Button(this);
-        wakeWordButton.setText(R.string.wake_button_start);
-        styleButton(wakeWordButton, 0xFF17362F, 0xFF70E7BD, 0xFF285B4D);
-        wakeWordButton.setOnClickListener(view -> toggleWakeWordService());
-        wakeControls.addView(wakeWordButton);
-        LinearLayout.LayoutParams wakeParams = new LinearLayout.LayoutParams(-1, -2);
-        wakeParams.topMargin = dp(12);
-        root.addView(wakeControls, wakeParams);
-        TextView wakePrivacyNote = new TextView(this);
-        wakePrivacyNote.setText(R.string.wake_privacy_note);
-        wakePrivacyNote.setTextSize(11);
-        wakePrivacyNote.setTextColor(0xFF8293A0);
-        wakePrivacyNote.setPadding(dp(6), dp(4), dp(6), 0);
-        root.addView(wakePrivacyNote);
-        root.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(12)));
-
         LinearLayout chatPanel = new LinearLayout(this);
         chatPanel.setOrientation(LinearLayout.VERTICAL);
         chatPanel.setPadding(dp(14), dp(12), dp(14), dp(10));
@@ -288,7 +255,7 @@ public final class MainActivity extends Activity {
         assistantLogo.setContentDescription("Çip logosu");
         chatHeader.addView(assistantLogo, new LinearLayout.LayoutParams(dp(34), dp(34)));
         TextView conversationTitle = new TextView(this);
-        conversationTitle.setText(R.string.conversation_title);
+        conversationTitle.setText(R.string.screen_title);
         conversationTitle.setTextSize(17);
         conversationTitle.setTextColor(0xFFE8F1F6);
         conversationTitle.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -331,45 +298,22 @@ public final class MainActivity extends Activity {
             }
         }
 
-        HorizontalScrollView quickActionsScroll = new HorizontalScrollView(this);
-        quickActionsScroll.setFillViewport(false);
-        quickActionsScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout quickActions = new LinearLayout(this);
-        quickActions.setOrientation(LinearLayout.HORIZONTAL);
-        quickActions.setPadding(dp(2), dp(4), dp(2), dp(4));
-        quickActions.addView(createShortcut("Dosya seç", "Dosya seçici aç",
-                view -> handleAssistantCommand("dosya seç")));
-        quickActions.addView(createShortcut("Takvim", "Takvim etkinliği oluştur",
-                view -> handleAssistantCommand("takvime etkinlik ekle")));
-        quickActions.addView(createShortcut("Ara", "Telefon araması başlat",
-                view -> handleAssistantCommand("kişiyi ara")));
-        quickActions.addView(createShortcut("Mesaj", "SMS taslağı hazırla",
-                view -> handleAssistantCommand("sms gönder")));
-        quickActions.addView(createShortcut("Yol tarifi", "Haritalarda rota oluştur",
-                view -> showNavigationDialog()));
-        quickActions.addView(createShortcut("Müzik", "Müzik uygulamasını aç",
-                view -> handleAssistantCommand("müzik aç")));
-        quickActions.addView(createShortcut("Uygulama", "Desteklenen uygulamalardan birini aç",
-                view -> showAppPickerDialog()));
-        quickActionsScroll.addView(quickActions);
-        LinearLayout.LayoutParams quickParams = new LinearLayout.LayoutParams(-1, -2);
-        quickParams.bottomMargin = dp(2);
-        root.addView(quickActionsScroll, quickParams);
-        TextView capabilityNote = new TextView(this);
-        capabilityNote.setText(R.string.capability_note);
-        capabilityNote.setTextSize(11);
-        capabilityNote.setTextColor(0xFF8293A0);
-        capabilityNote.setLineSpacing(dp(2), 1.0f);
-        capabilityNote.setPadding(dp(6), dp(2), dp(6), dp(8));
-        root.addView(capabilityNote);
-
         LinearLayout composer = new LinearLayout(this);
         composer.setOrientation(LinearLayout.VERTICAL);
-        composer.setPadding(dp(8), dp(8), dp(8), dp(8));
+        composer.setPadding(dp(8), dp(6), dp(8), dp(6));
         composer.setBackground(surfaceBackground());
         composer.setElevation(dp(2));
         LinearLayout messageRow = new LinearLayout(this);
         messageRow.setGravity(Gravity.CENTER_VERTICAL);
+        Button attachmentButton = new Button(this);
+        attachmentButton.setText("+");
+        attachmentButton.setTextSize(26);
+        attachmentButton.setContentDescription(getString(R.string.attachment_content_description));
+        styleButton(attachmentButton, 0xFF1D3140, 0xFFB7D7E8, 0xFF304A5C);
+        LinearLayout.LayoutParams attachmentParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        attachmentParams.rightMargin = dp(6);
+        messageRow.addView(attachmentButton, attachmentParams);
+        attachmentButton.setOnClickListener(view -> showAttachmentMenu());
         messageInput = new EditText(this);
         messageInput.setHint(R.string.message_hint);
         messageInput.setMinLines(1);
@@ -380,17 +324,26 @@ public final class MainActivity extends Activity {
         messageInput.setTextSize(16);
         messageInput.setPadding(dp(12), dp(10), dp(12), dp(10));
         messageInput.setTextColor(0xFFE8F1F6);
-        messageInput.setHintTextColor(0xFF899BA8);
-        messageInput.setBackground(roundedBackground(0xFF17222E, dp(18), 0xFF2A3A49));
+        messageInput.setHintTextColor(0xFFA0B1BA);
+        messageInput.setBackground(roundedBackground(0xFF1A2B35, dp(18), 0xFF38545E));
         messageInput.setContentDescription(getString(R.string.message_content_description));
         messageRow.addView(messageInput, new LinearLayout.LayoutParams(0, -2, 1));
+        recordButton = new Button(this);
+        recordButton.setText(R.string.record_button);
+        recordButton.setTextSize(20);
+        recordButton.setContentDescription(getString(R.string.record_content_description));
+        styleButton(recordButton, 0xFF263844, 0xFFD8E8EC, 0xFF3B5661);
+        LinearLayout.LayoutParams recordParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        recordParams.leftMargin = dp(6);
+        messageRow.addView(recordButton, recordParams);
+        recordButton.setOnClickListener(view -> toggleRecording());
         sendButton = new Button(this);
         sendButton.setText(R.string.send_button);
         styleButton(sendButton, 0xFF087A69, Color.WHITE, 0x00FFFFFF);
         sendButton.setContentDescription(getString(R.string.send_content_description));
         sendButton.setOnClickListener(view -> sendText());
-        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(-2, -2);
-        sendParams.leftMargin = dp(8);
+        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        sendParams.leftMargin = dp(6);
         messageRow.addView(sendButton, sendParams);
         composer.addView(messageRow);
         messageInput.setOnEditorActionListener((view, actionId, event) -> {
@@ -401,25 +354,8 @@ public final class MainActivity extends Activity {
             return false;
         });
 
-        LinearLayout actions = new LinearLayout(this);
-        actions.setGravity(Gravity.CENTER_VERTICAL);
-        recordButton = new Button(this);
-        recordButton.setText(R.string.record_button);
-        styleButton(recordButton, 0xFF38251F, 0xFFFFB18D, 0xFF654235);
-        recordButton.setContentDescription(getString(R.string.record_content_description));
-        recordButton.setOnClickListener(view -> toggleRecording());
-        actions.addView(recordButton, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView privacyNote = new TextView(this);
-        privacyNote.setText(R.string.microphone_permission_note);
-        privacyNote.setTextSize(11);
-        privacyNote.setTextColor(0xFF8293A0);
-        privacyNote.setGravity(Gravity.CENTER);
-        actions.addView(privacyNote, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, -2);
-        actionsParams.topMargin = dp(6);
-        composer.addView(actions, actionsParams);
         LinearLayout.LayoutParams composerParams = new LinearLayout.LayoutParams(-1, -2);
-        composerParams.bottomMargin = dp(10);
+        composerParams.bottomMargin = dp(4);
         root.addView(composer, composerParams);
 
         transferCard = new LinearLayout(this);
@@ -486,6 +422,7 @@ public final class MainActivity extends Activity {
         transferCard.addView(transferContent);
         LinearLayout.LayoutParams transferParams = new LinearLayout.LayoutParams(-1, -2);
         transferParams.topMargin = dp(10);
+        transferCard.setVisibility(View.GONE);
         root.addView(transferCard, transferParams);
         setTransferExpanded(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -501,7 +438,6 @@ public final class MainActivity extends Activity {
                 int bottomInset = keyboardVisible ? Math.max(safe.bottom, ime.bottom) : safe.bottom;
                 root.setPadding(dp(16) + safe.left, dp(12) + safe.top,
                         dp(16) + safe.right, dp(12) + bottomInset);
-                transferCard.setVisibility(keyboardVisible ? View.GONE : View.VISIBLE);
                 return insets;
             });
         }
@@ -536,19 +472,7 @@ public final class MainActivity extends Activity {
     }
 
     private GradientDrawable surfaceBackground() {
-        return roundedBackground(0xFF111A25, dp(22), 0xFF253543);
-    }
-
-    private Button createShortcut(String label, String description, View.OnClickListener listener) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setContentDescription(description);
-        styleButton(button, 0xFF1D3140, 0xFFB7D7E8, 0xFF304A5C);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-        params.rightMargin = dp(8);
-        button.setLayoutParams(params);
-        button.setOnClickListener(listener);
-        return button;
+        return roundedBackground(0xFF13232C, dp(22), 0xFF2D4852);
     }
 
     private void styleButton(Button button, int background, int foreground, int stroke) {
@@ -565,6 +489,97 @@ public final class MainActivity extends Activity {
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor),
                 shape, rippleMask));
         button.setElevation(0);
+    }
+
+    private void showAttachmentMenu() {
+        String[] actions = {
+                "Resim seç",
+                "Dosya seç",
+                "Dosya aktarımı",
+                "Kişi ara",
+                "Mesaj taslağı",
+                "Yol tarifi",
+                "Web'de ara",
+                "Müzik",
+                "Uygulama aç",
+                "Takvim etkinliği"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Ekle veya işlem başlat")
+                .setMessage("Resim ve dosyalar yalnızca seçilir; bu sürüm içeriklerini asistan sohbetine yüklemez. Dış işlemler ayrıca onay ister.")
+                .setItems(actions, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            openImagePicker();
+                            break;
+                        case 1:
+                            handleAssistantCommand("dosya seç");
+                            break;
+                        case 2:
+                            showTransferDialog();
+                            break;
+                        case 3:
+                            handleAssistantCommand("kişiyi ara");
+                            break;
+                        case 4:
+                            handleAssistantCommand("mesaj gönder");
+                            break;
+                        case 5:
+                            showNavigationDialog();
+                            break;
+                        case 6:
+                            showSearchDialog();
+                            break;
+                        case 7:
+                            handleAssistantCommand("müzik aç");
+                            break;
+                        case 8:
+                            showAppPickerDialog();
+                            break;
+                        case 9:
+                            handleAssistantCommand("takvime etkinlik ekle");
+                            break;
+                        default:
+                            break;
+                    }
+                })
+                .setNegativeButton("Kapat", null)
+                .show();
+    }
+
+    private void openImagePicker() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("image/*");
+        try {
+            startActivityForResult(picker, REQUEST_OPEN_FILE);
+        } catch (Exception error) {
+            Toast.makeText(this, "Resim seçici açılamadı: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showTransferDialog() {
+        if (transferCard.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) transferCard.getParent()).removeView(transferCard);
+        }
+        transferCard.setVisibility(View.VISIBLE);
+        setTransferExpanded(true);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.transfer_title)
+                .setView(transferCard)
+                .setNegativeButton("Kapat", null)
+                .create();
+        dialog.setOnDismissListener(ignored -> {
+            if (transferCard.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) transferCard.getParent()).removeView(transferCard);
+            }
+            if (mainRoot != null && transferCard.getParent() == null) {
+                mainRoot.addView(transferCard);
+            }
+            transferCard.setVisibility(View.GONE);
+            setTransferExpanded(false);
+        });
+        dialog.show();
     }
 
     private void showNavigationDialog() {
@@ -593,16 +608,35 @@ public final class MainActivity extends Activity {
     }
 
     private void showAppPickerDialog() {
-        String[] apps = {"Haritalar", "Müzik", "Telefon", "Mesaj", "Takvim", "Dosya", "Kamera"};
+        String[] apps = {"Haritalar", "WhatsApp", "Instagram", "Telegram", "YouTube", "Spotify",
+                "Gmail", "Chrome", "Kamera"};
         new AlertDialog.Builder(this)
                 .setTitle("Uygulama aç")
-                .setMessage("Çip desteklenen sistem uygulamasını açmak için yönlendirecek; uygulama içindeki işlemi bu ekrandan yapmaz.")
+                .setMessage("Yalnız listelenen uygulamalar denenir. Kurulu olmayan uygulamalar açılamaz; uygulama içindeki işlemi Çip yapmaz.")
                 .setItems(apps, (dialog, which) -> {
-                    String appName = apps[which].toLowerCase(Locale.ROOT);
-                    if (appName.equals("müzik")) {
-                        handleAssistantCommand("müzik aç");
-                    } else {
-                        handleAssistantCommand(appName + " aç");
+                    handleAssistantCommand(apps[which] + " uygulamasını aç");
+                })
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private void showSearchDialog() {
+        EditText query = new EditText(this);
+        query.setHint("Aramak istediğin konu");
+        query.setSingleLine(true);
+        query.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        query.setContentDescription("Web araması için konu");
+        LinearLayout form = new LinearLayout(this);
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+        form.addView(query, new LinearLayout.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this)
+                .setTitle("Web'de ara")
+                .setMessage("Arama dış tarayıcıya aktarılır; web sonuçları Çip sohbetine alınmaz.")
+                .setView(form)
+                .setPositiveButton("Ara", (dialog, which) -> {
+                    String text = query.getText().toString().trim();
+                    if (!text.isEmpty()) {
+                        handleAssistantCommand("webde ara " + text);
                     }
                 })
                 .setNegativeButton("İptal", null)
@@ -613,6 +647,45 @@ public final class MainActivity extends Activity {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20), dp(8), dp(20), 0);
+
+        TextView listeningTitle = new TextView(this);
+        listeningTitle.setText("Sürekli dinleme");
+        listeningTitle.setTextSize(15);
+        listeningTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        form.addView(listeningTitle);
+        wakeStatus = new TextView(this);
+        wakeStatus.setText(WakeWordService.isRunning()
+                ? "Hey Çip için cihaz üstünde dinleme açık."
+                : getString(R.string.wake_status_off));
+        wakeStatus.setTextSize(13);
+        wakeStatus.setTextColor(0xFFB7C7D2);
+        wakeStatus.setPadding(0, dp(4), 0, dp(8));
+        wakeStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        wakeIndicator = new TextView(this);
+        wakeIndicator.setText("●");
+        wakeIndicator.setTextSize(14);
+        wakeIndicator.setTextColor(WakeWordService.isRunning() ? 0xFF43E0B2 : 0xFF607585);
+        wakeIndicator.setGravity(Gravity.CENTER);
+        LinearLayout wakeRow = new LinearLayout(this);
+        wakeRow.setGravity(Gravity.CENTER_VERTICAL);
+        wakeRow.addView(wakeIndicator, new LinearLayout.LayoutParams(dp(28), dp(40)));
+        wakeRow.addView(wakeStatus, new LinearLayout.LayoutParams(0, -2, 1));
+        wakeWordButton = new Button(this);
+        wakeWordButton.setText(WakeWordService.isRunning()
+                ? R.string.wake_button_stop : R.string.wake_button_start);
+        styleButton(wakeWordButton, WakeWordService.isRunning() ? 0xFF38251F : 0xFF17362F,
+                WakeWordService.isRunning() ? 0xFFFFB18D : 0xFF70E7BD,
+                WakeWordService.isRunning() ? 0xFF654235 : 0xFF285B4D);
+        wakeWordButton.setOnClickListener(view -> toggleWakeWordService());
+        wakeWordButton.setContentDescription("Sürekli dinlemeyi aç veya kapat");
+        form.addView(wakeRow);
+        form.addView(wakeWordButton, new LinearLayout.LayoutParams(-1, -2));
+        TextView wakePrivacyNote = new TextView(this);
+        wakePrivacyNote.setText(R.string.wake_privacy_note);
+        wakePrivacyNote.setTextSize(12);
+        wakePrivacyNote.setTextColor(0xFF9AADB7);
+        wakePrivacyNote.setPadding(0, dp(4), 0, dp(12));
+        form.addView(wakePrivacyNote);
 
         EditText urlInput = new EditText(this);
         urlInput.setSingleLine(true);
@@ -635,10 +708,13 @@ public final class MainActivity extends Activity {
         keyInput.setText(currentApiKey);
         form.addView(keyInput);
 
+        ScrollView settingsScroll = new ScrollView(this);
+        settingsScroll.setFillViewport(false);
+        settingsScroll.addView(form);
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Sunucu ayarları")
-                .setMessage("Render sunucu adresini ve API anahtarını gir. Anahtar bu cihazda şifreli saklanır.")
-                .setView(form)
+                .setTitle("Ayarlar")
+                .setMessage("Dinleme, sunucu bağlantısı ve güvenli API anahtarı ayarları. Anahtar bu cihazda şifreli saklanır.")
+                .setView(settingsScroll)
                 .setPositiveButton("Kaydet", null)
                 .setNeutralButton("Anahtarı sil", null)
                 .setNegativeButton("İptal", null)
@@ -1865,7 +1941,7 @@ public final class MainActivity extends Activity {
             recording = true;
             recordButton.setText(R.string.record_stop_button);
             recordButton.setContentDescription(getString(R.string.record_stop_content_description));
-            styleButton(recordButton, 0xFFB94336, Color.WHITE, 0x00FFFFFF);
+            styleButton(recordButton, 0xFF7D3E45, Color.WHITE, 0xFF9B5359);
             animateTap(recordButton);
             Toast.makeText(this, "Dinliyorum...", Toast.LENGTH_SHORT).show();
         } catch (Exception error) {
@@ -1882,7 +1958,7 @@ public final class MainActivity extends Activity {
         recording = false;
         recordButton.setText(R.string.record_button);
         recordButton.setContentDescription(getString(R.string.record_content_description));
-        styleButton(recordButton, 0xFF38251F, 0xFFFFB18D, 0xFF654235);
+        styleButton(recordButton, 0xFF263844, 0xFFD8E8EC, 0xFF3B5661);
         try {
             recorder.stop();
             releaseRecorder();
@@ -2099,7 +2175,10 @@ public final class MainActivity extends Activity {
         sendButton.setEnabled(!value);
         recordButton.setEnabled(!value);
         messageInput.setEnabled(!value);
-        sendButton.setText(value ? "Bekle..." : "Gönder");
+        sendButton.setText(value ? "…" : getString(R.string.send_button));
+        sendButton.setContentDescription(getString(value
+                ? R.string.send_busy_content_description
+                : R.string.send_content_description));
         sendButton.setAlpha(value ? 0.65f : 1f);
         if (assistantThinking != null) {
             assistantStatusHandler.removeCallbacks(assistantThinkingRunnable);
