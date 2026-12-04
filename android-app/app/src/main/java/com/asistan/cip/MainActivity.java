@@ -1328,7 +1328,7 @@ public final class MainActivity extends Activity {
         if (localAction != null) {
             messageInput.setText("");
             renderMessage("Sen", text);
-            launchDeviceAction(localAction.action, localAction.phoneNumber);
+            launchDeviceAction(localAction.action, localAction.phoneNumber, localAction.payload);
             return;
         }
         if (!ensureConfigured()) {
@@ -1473,13 +1473,13 @@ public final class MainActivity extends Activity {
         if (result != null) {
             renderMessage("Sen", command);
             pauseWakeWordService();
-            launchDeviceAction(result.action, result.phoneNumber);
+            launchDeviceAction(result.action, result.phoneNumber, result.payload);
             return;
         }
         sendText(command);
     }
 
-    private void launchDeviceAction(DeviceCommandRouter.Action action, String phoneNumber) {
+    private void launchDeviceAction(DeviceCommandRouter.Action action, String phoneNumber, String payload) {
         pauseWakeWordService();
         if (messageInput != null) {
             InputMethodManager inputMethodManager =
@@ -1519,8 +1519,30 @@ public final class MainActivity extends Activity {
                             Uri.fromParts("tel", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY);
                     break;
                 case COMPOSE_SMS:
-                    startActivityForResult(new Intent(Intent.ACTION_SENDTO,
-                            Uri.fromParts("smsto", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY);
+                    Intent sms = new Intent(Intent.ACTION_SENDTO,
+                            Uri.fromParts("smsto", phoneNumber, null));
+                    if (payload != null && !payload.isEmpty()) {
+                        sms.putExtra("sms_body", payload);
+                    }
+                    startActivityForResult(sms, REQUEST_NATIVE_ACTIVITY);
+                    break;
+                case OPEN_APP:
+                    openKnownApp(payload);
+                    break;
+                case WEB_SEARCH:
+                    String query = Uri.encode(payload == null ? "" : payload);
+                    startActivityForResult(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://www.google.com/search?q=" + query)), REQUEST_NATIVE_ACTIVITY);
+                    break;
+                case OPEN_NAVIGATION:
+                    String destination = payload == null ? "" : payload.trim();
+                    Uri mapUri = destination.isEmpty()
+                            ? Uri.parse("geo:0,0")
+                            : Uri.parse("google.navigation:q=" + Uri.encode(destination));
+                    startActivityForResult(new Intent(Intent.ACTION_VIEW, mapUri), REQUEST_NATIVE_ACTIVITY);
+                    break;
+                case PLAY_MUSIC:
+                    openMusic(payload);
                     break;
             }
         } catch (Exception error) {
@@ -1555,7 +1577,74 @@ public final class MainActivity extends Activity {
             return;
         }
         launchDeviceAction(composeSms ? DeviceCommandRouter.Action.COMPOSE_SMS
-                : DeviceCommandRouter.Action.DIAL_NUMBER, number);
+                : DeviceCommandRouter.Action.DIAL_NUMBER, number, null);
+    }
+
+    private void openKnownApp(String appName) {
+        String normalized = appName == null ? "" : WakeCommandParser.normalize(appName);
+        String packageName;
+        switch (normalized) {
+            case "whatsapp":
+                packageName = "com.whatsapp";
+                break;
+            case "instagram":
+                packageName = "com.instagram.android";
+                break;
+            case "telegram":
+                packageName = "org.telegram.messenger";
+                break;
+            case "youtube":
+            case "you tube":
+                packageName = "com.google.android.youtube";
+                break;
+            case "spotify":
+                packageName = "com.spotify.music";
+                break;
+            case "gmail":
+                packageName = "com.google.android.gm";
+                break;
+            case "chrome":
+                packageName = "com.android.chrome";
+                break;
+            case "kamera":
+                packageName = "com.android.camera";
+                break;
+            case "harita":
+            case "haritalar":
+                packageName = "com.google.android.apps.maps";
+                break;
+            default:
+                throw new IllegalArgumentException("Bu uygulama güvenli uygulama listesinde yok.");
+        }
+        Intent intent = getPackageManager().getLaunchIntentForPackage(packageName);
+        if (intent == null) {
+            throw new IllegalStateException(appName + " uygulaması bu cihazda yüklü değil.");
+        }
+        startActivityForResult(intent, REQUEST_NATIVE_ACTIVITY);
+    }
+
+    private void openMusic(String query) {
+        Intent spotify = getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+        if (spotify != null) {
+            if (query != null && !query.isEmpty()) {
+                Intent search = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("spotify:search:" + Uri.encode(query)));
+                try {
+                    startActivityForResult(search, REQUEST_NATIVE_ACTIVITY);
+                    return;
+                } catch (RuntimeException ignored) {
+                }
+            }
+            startActivityForResult(spotify, REQUEST_NATIVE_ACTIVITY);
+            return;
+        }
+
+        Intent youtubeMusic = getPackageManager().getLaunchIntentForPackage("com.google.android.apps.youtube.music");
+        if (youtubeMusic != null) {
+            startActivityForResult(youtubeMusic, REQUEST_NATIVE_ACTIVITY);
+            return;
+        }
+        throw new IllegalStateException("Spotify veya YouTube Music bu cihazda yüklü değil.");
     }
 
     private String selectedFileName(Uri uri) {

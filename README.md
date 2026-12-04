@@ -185,6 +185,14 @@ yalnızca Android arama ekranını, SMS yalnızca hazır mesaj ekranını açar;
 sessizce arama yapmaz, SMS göndermez veya tüm kişiler/dosyalara arka planda erişmez.
 Yerel komutlar dar bir listeden eşleştirilir; diğer komutlar mevcut sunucu
 uç noktalarına gider.
+Android ayrıca güvenli cihaz eylemleri için sınırlı yerel yönlendirme sunar:
+uygulama açma (WhatsApp, Instagram, Telegram, YouTube, Spotify, Gmail, Chrome,
+Kamera ve Haritalar), tarayıcıda arama, Google Haritalar navigasyonu, desteklenen
+müzik uygulamalarında arama/açma ve SMS taslak mesajı. Arama, kişi seçimi ve mesaj
+gönderimi Android'in kendi uygulama/onay ekranında tamamlanır; Çip arama veya SMS'i
+kendiliğinden göndermez. Uygulama ve navigasyon yönlendirmeleri cihazda ilgili
+uygulama bulunuyorsa çalışır; desteklenmeyen veya kurulu olmayan uygulamalar için
+kullanıcıya güvenli hata mesajı gösterilir.
 “Saat kaç?” ve “bugün hangi gün?” gibi tanınan saat/tarih soruları, cihazın
 yerel saat dilimi ve dil ayarları kullanılarak internet veya API anahtarı
 gerektirmeden yanıtlanır; yazılı komutlarda ve “Hey Çip” sonrasındaki komutlarda
