@@ -131,6 +131,12 @@ internal sealed class WorkspaceForm : Form
         BuildServerTab();
         BuildWorkflowTab();
         Controls.Add(tabs);
+        UiTheme.Apply(this);
+        tabs.Font = new Font("Segoe UI", 9F);
+        workspaceFiles.AccessibleName = "Seçili çalışma alanı dosyaları";
+        analysisAgentList.AccessibleName = "Seçili uzman ajanları";
+        instruction.AccessibleName = "Çalışma alanı talimatı";
+        analysisInstruction.AccessibleName = "Uzman analiz talimatı";
         LoadWorkspaceState();
         RefreshProfiles();
         RefreshWorkflows();

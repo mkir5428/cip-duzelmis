@@ -40,6 +40,15 @@ internal sealed class MainForm : Form
         }
 
         BuildScreen();
+        UiTheme.Apply(this);
+        pairingCode.ForeColor = UiTheme.Success;
+        pairingStatus.AccessibleName = "Eşleştirme durumu";
+        queue.AccessibleName = "Dosya işlem kuyruğu";
+        activity.AccessibleName = "Son işlem mesajı";
+        activity.AccessibleRole = AccessibleRole.StatusBar;
+        activity.BorderStyle = BorderStyle.FixedSingle;
+        serverUrl.AccessibleName = "HTTPS sunucu adresi";
+        pairButton.AccessibleName = "Telefonla eşleştir";
         UpdatePairingDisplay();
         pollTimer.Tick += async (_, _) => await RefreshAsync(false);
         pollTimer.Start();
@@ -605,6 +614,13 @@ internal sealed class MainForm : Form
                 FormatSize(action.size),
                 DisplayState(action));
             row.Tag = action;
+            row.DefaultCellStyle.BackColor = action.state is "completed"
+                ? Color.FromArgb(232, 244, 238)
+                : action.state is "cancelled" or "expired"
+                    ? Color.FromArgb(248, 237, 235)
+                    : action.state is "awaiting_approval" or "approved"
+                        ? Color.FromArgb(255, 247, 225)
+                        : UiTheme.Surface;
             queue.Rows.Add(row);
             if (selectedId == action.action_id)
             {

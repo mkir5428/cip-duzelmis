@@ -39,4 +39,19 @@ public class DeviceCommandRouterTest {
         assertNull(DeviceCommandRouter.route("ara 123"));
         assertNull(DeviceCommandRouter.route("sms 123"));
     }
+
+    @Test
+    public void routesNavigationMusicAndSupportedAppCommands() {
+        DeviceCommandRouter.Result navigation =
+                DeviceCommandRouter.route("yol tarifi Ankara Gar");
+        assertEquals(DeviceCommandRouter.Action.NAVIGATE, navigation.action);
+        assertEquals("ankara gar", navigation.destination);
+
+        assertEquals(DeviceCommandRouter.Action.OPEN_MUSIC,
+                DeviceCommandRouter.route("müzik aç").action);
+        assertEquals(DeviceCommandRouter.Action.OPEN_APP,
+                DeviceCommandRouter.route("Spotify aç").action);
+        assertEquals("spotify",
+                DeviceCommandRouter.route("Spotify aç").appName);
+    }
 }

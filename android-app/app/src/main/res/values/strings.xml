@@ -10,6 +10,8 @@
     <string name="wake_privacy_note">“Hey Çip” konuşmacı kimliğini doğrulamaz.</string>
     <string name="conversation_title">Sohbet</string>
     <string name="conversation_ready">●  Hazır</string>
+    <string name="conversation_loading">Çip yanıt hazırlıyor…</string>
+    <string name="capability_note">Bu sürüm dosya, takvim, arama/SMS taslağı, rota ve uygulama açma destekler. Dış işlemler önce onay ister; otomatik arama veya mesaj göndermez. Arama/SMS tamamlanma sonucu bu uygulamadan doğrulanamaz.</string>
     <string name="welcome_message">Hazırım. Bana bir şey sorabilir veya ampulünü kontrol etmemi isteyebilirsin.</string>
     <string name="message_hint">Mesajını yaz…</string>
     <string name="message_content_description">Mesajını yaz</string>

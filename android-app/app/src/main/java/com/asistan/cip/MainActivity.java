@@ -37,6 +37,7 @@ import android.util.Log;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -330,6 +331,38 @@ public final class MainActivity extends Activity {
             }
         }
 
+        HorizontalScrollView quickActionsScroll = new HorizontalScrollView(this);
+        quickActionsScroll.setFillViewport(false);
+        quickActionsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout quickActions = new LinearLayout(this);
+        quickActions.setOrientation(LinearLayout.HORIZONTAL);
+        quickActions.setPadding(dp(2), dp(4), dp(2), dp(4));
+        quickActions.addView(createShortcut("Dosya seç", "Dosya seçici aç",
+                view -> handleAssistantCommand("dosya seç")));
+        quickActions.addView(createShortcut("Takvim", "Takvim etkinliği oluştur",
+                view -> handleAssistantCommand("takvime etkinlik ekle")));
+        quickActions.addView(createShortcut("Ara", "Telefon araması başlat",
+                view -> handleAssistantCommand("kişiyi ara")));
+        quickActions.addView(createShortcut("Mesaj", "SMS taslağı hazırla",
+                view -> handleAssistantCommand("sms gönder")));
+        quickActions.addView(createShortcut("Yol tarifi", "Haritalarda rota oluştur",
+                view -> showNavigationDialog()));
+        quickActions.addView(createShortcut("Müzik", "Müzik uygulamasını aç",
+                view -> handleAssistantCommand("müzik aç")));
+        quickActions.addView(createShortcut("Uygulama", "Desteklenen uygulamalardan birini aç",
+                view -> showAppPickerDialog()));
+        quickActionsScroll.addView(quickActions);
+        LinearLayout.LayoutParams quickParams = new LinearLayout.LayoutParams(-1, -2);
+        quickParams.bottomMargin = dp(2);
+        root.addView(quickActionsScroll, quickParams);
+        TextView capabilityNote = new TextView(this);
+        capabilityNote.setText(R.string.capability_note);
+        capabilityNote.setTextSize(11);
+        capabilityNote.setTextColor(0xFF8293A0);
+        capabilityNote.setLineSpacing(dp(2), 1.0f);
+        capabilityNote.setPadding(dp(6), dp(2), dp(6), dp(8));
+        root.addView(capabilityNote);
+
         LinearLayout composer = new LinearLayout(this);
         composer.setOrientation(LinearLayout.VERTICAL);
         composer.setPadding(dp(8), dp(8), dp(8), dp(8));
@@ -506,6 +539,18 @@ public final class MainActivity extends Activity {
         return roundedBackground(0xFF111A25, dp(22), 0xFF253543);
     }
 
+    private Button createShortcut(String label, String description, View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setContentDescription(description);
+        styleButton(button, 0xFF1D3140, 0xFFB7D7E8, 0xFF304A5C);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.rightMargin = dp(8);
+        button.setLayoutParams(params);
+        button.setOnClickListener(listener);
+        return button;
+    }
+
     private void styleButton(Button button, int background, int foreground, int stroke) {
         button.setAllCaps(false);
         button.setTextSize(13);
@@ -520,6 +565,48 @@ public final class MainActivity extends Activity {
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor),
                 shape, rippleMask));
         button.setElevation(0);
+    }
+
+    private void showNavigationDialog() {
+        EditText destination = new EditText(this);
+        destination.setHint("Gitmek istediğin yer");
+        destination.setTextSize(16);
+        destination.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+        form.addView(destination);
+        new AlertDialog.Builder(this)
+                .setTitle("Yol tarifi oluştur")
+                .setMessage("Rota, seçtiğin harita uygulamasında açılır. Çip rotayı otomatik başlatmaz.")
+                .setView(form)
+                .setPositiveButton("Onayla", (dialog, which) -> {
+                    String place = destination.getText().toString().trim();
+                    if (place.isEmpty()) {
+                        Toast.makeText(this, "Gitmek istediğin yeri yaz.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    handleAssistantCommand("yol tarifi " + place);
+                })
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private void showAppPickerDialog() {
+        String[] apps = {"Haritalar", "Müzik", "Telefon", "Mesaj", "Takvim", "Dosya", "Kamera"};
+        new AlertDialog.Builder(this)
+                .setTitle("Uygulama aç")
+                .setMessage("Çip desteklenen sistem uygulamasını açmak için yönlendirecek; uygulama içindeki işlemi bu ekrandan yapmaz.")
+                .setItems(apps, (dialog, which) -> {
+                    String appName = apps[which].toLowerCase(Locale.ROOT);
+                    if (appName.equals("müzik")) {
+                        handleAssistantCommand("müzik aç");
+                    } else {
+                        handleAssistantCommand(appName + " aç");
+                    }
+                })
+                .setNegativeButton("İptal", null)
+                .show();
     }
 
     private void showSettings() {
@@ -1328,7 +1415,8 @@ public final class MainActivity extends Activity {
         if (localAction != null) {
             messageInput.setText("");
             renderMessage("Sen", text);
-            launchDeviceAction(localAction.action, localAction.phoneNumber);
+            launchDeviceAction(localAction.action, localAction.phoneNumber,
+                    localAction.destination, localAction.appName);
             return;
         }
         if (!ensureConfigured()) {
@@ -1473,13 +1561,19 @@ public final class MainActivity extends Activity {
         if (result != null) {
             renderMessage("Sen", command);
             pauseWakeWordService();
-            launchDeviceAction(result.action, result.phoneNumber);
+            launchDeviceAction(result.action, result.phoneNumber,
+                    result.destination, result.appName);
             return;
         }
         sendText(command);
     }
 
     private void launchDeviceAction(DeviceCommandRouter.Action action, String phoneNumber) {
+        launchDeviceAction(action, phoneNumber, null, null);
+    }
+
+    private void launchDeviceAction(DeviceCommandRouter.Action action, String phoneNumber,
+                                    String destination, String appName) {
         pauseWakeWordService();
         if (messageInput != null) {
             InputMethodManager inputMethodManager =
@@ -1497,14 +1591,19 @@ public final class MainActivity extends Activity {
                     startActivityForResult(picker, REQUEST_OPEN_FILE);
                     break;
                 case CREATE_CALENDAR_EVENT:
-                    Intent event = new Intent(Intent.ACTION_INSERT);
-                    event.setData(CalendarContract.Events.CONTENT_URI);
-                    event.putExtra(CalendarContract.Events.TITLE, "Çip ile etkinlik");
-                    event.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,
-                            System.currentTimeMillis() + 60 * 60 * 1000L);
-                    event.putExtra(CalendarContract.EXTRA_EVENT_END_TIME,
-                            System.currentTimeMillis() + 2 * 60 * 60 * 1000L);
-                    startActivityForResult(event, REQUEST_NATIVE_ACTIVITY);
+                    confirmExternalAction(
+                            "Takvim etkinliği oluştur?",
+                            "Android takvim uygulamasında yeni bir etkinlik taslağı açılacak.",
+                            () -> {
+                                Intent event = new Intent(Intent.ACTION_INSERT);
+                                event.setData(CalendarContract.Events.CONTENT_URI);
+                                event.putExtra(CalendarContract.Events.TITLE, "Çip ile etkinlik");
+                                event.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,
+                                        System.currentTimeMillis() + 60 * 60 * 1000L);
+                                event.putExtra(CalendarContract.EXTRA_EVENT_END_TIME,
+                                        System.currentTimeMillis() + 2 * 60 * 60 * 1000L);
+                                startActivityForResult(event, REQUEST_NATIVE_ACTIVITY);
+                            });
                     break;
                 case PICK_PHONE_TO_CALL:
                     startActivityForResult(new Intent(Intent.ACTION_PICK,
@@ -1515,12 +1614,40 @@ public final class MainActivity extends Activity {
                             ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQUEST_PICK_SMS);
                     break;
                 case DIAL_NUMBER:
-                    startActivityForResult(new Intent(Intent.ACTION_DIAL,
-                            Uri.fromParts("tel", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY);
+                    confirmExternalAction(
+                            "Arama ekranını aç?",
+                            "Numara: " + phoneNumber + "\nArama otomatik yapılmaz. İşlem telefon uygulamasına aktarılır; aramanın gerçekleştiği bu uygulamadan doğrulanamaz.",
+                            () -> startActivityForResult(new Intent(Intent.ACTION_DIAL,
+                                    Uri.fromParts("tel", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY));
                     break;
                 case COMPOSE_SMS:
-                    startActivityForResult(new Intent(Intent.ACTION_SENDTO,
-                            Uri.fromParts("smsto", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY);
+                    confirmExternalAction(
+                            "Mesaj taslağı oluştur?",
+                            "Alıcı: " + phoneNumber + "\nMesaj metni otomatik gönderilmez. Taslak SMS uygulamasına aktarılır; gönderim sonucu bu uygulamadan doğrulanamaz.",
+                            () -> startActivityForResult(new Intent(Intent.ACTION_SENDTO,
+                                    Uri.fromParts("smsto", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY));
+                    break;
+                case NAVIGATE:
+                    confirmExternalAction(
+                            "Yol tarifini aç?",
+                            "Hedef: " + destination + "\nHarita uygulamasına aktarılır; rota/ulaşım sonucu bu uygulamadan doğrulanamaz.",
+                            () -> {
+                                Intent maps = new Intent(Intent.ACTION_VIEW,
+                                        Uri.parse("geo:0,0?q=" + Uri.encode(destination)));
+                                startActivity(maps);
+                            });
+                    break;
+                case OPEN_MUSIC:
+                    confirmExternalAction(
+                            "Müzik uygulamasını aç?",
+                            "Çip müzik çalmayı otomatik başlatmaz. Uygulama dış katmana aktarılır; oynatma durumu doğrulanamaz.",
+                            this::openMusicApp);
+                    break;
+                case OPEN_APP:
+                    confirmExternalAction(
+                            "Uygulamayı aç?",
+                            "Talep edilen uygulama: " + appName + "\nUygulama dış katmana aktarılır; sonraki adımlar bu uygulamadan doğrulanamaz.",
+                            () -> openSupportedApp(appName));
                     break;
             }
         } catch (Exception error) {
@@ -1528,6 +1655,73 @@ public final class MainActivity extends Activity {
             addMessage("Hata", DeviceActionErrorMapper.message(action, error));
             resumeWakeWordServiceIfActive();
         }
+    }
+
+    private void confirmExternalAction(String title, String message, Runnable action) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("Aç ve devam et", (dialog, which) -> {
+                    action.run();
+                    addMessage("BİLGİ", "İşlem dış uygulamaya aktarıldı. Sonuç bu uygulamadan doğrulanamaz.");
+                })
+                .setNegativeButton("İptal", (dialog, which) -> {
+                    addMessage("BİLGİ", "İşlem iptal edildi.");
+                    resumeWakeWordServiceIfActive();
+                })
+                .show();
+    }
+
+    private void openMusicApp() {
+        Intent intent = new Intent(Intent.ACTION_MAIN);
+        intent.addCategory(Intent.CATEGORY_APP_MUSIC);
+        Intent installed = getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+        if (installed != null) {
+            startActivity(installed);
+            return;
+        }
+        startActivity(intent);
+    }
+
+    private void openSupportedApp(String appName) {
+        if (appName == null) {
+            throw new IllegalArgumentException("Uygulama seçilmedi.");
+        }
+        String normalized = appName.toLowerCase(Locale.ROOT).trim();
+        Intent intent = null;
+        String packageName = null;
+        if (normalized.contains("harita")) {
+            packageName = "com.google.android.apps.maps";
+        } else if (normalized.contains("spotify")) {
+            packageName = "com.spotify.music";
+        } else if (normalized.contains("youtube")) {
+            packageName = "com.google.android.apps.youtube.music";
+        } else if (normalized.contains("telefon")) {
+            intent = new Intent(Intent.ACTION_DIAL);
+        } else if (normalized.contains("mesaj")) {
+            intent = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"));
+        } else if (normalized.contains("takvim")) {
+            intent = new Intent(Intent.ACTION_MAIN);
+            intent.addCategory(Intent.CATEGORY_APP_CALENDAR);
+        } else if (normalized.contains("dosya")) {
+            intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+        } else if (normalized.contains("kamera")) {
+            intent = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        }
+
+        if (packageName != null) {
+            intent = getPackageManager().getLaunchIntentForPackage(packageName);
+            if (intent == null && normalized.contains("harita")) {
+                intent = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"));
+            }
+        }
+        if (intent == null) {
+            throw new android.content.ActivityNotFoundException(
+                    "Desteklenen uygulama bu cihazda bulunamadı.");
+        }
+        startActivity(intent);
     }
 
     private void handlePickedPhone(Uri contactUri, boolean composeSms) {
@@ -1764,15 +1958,17 @@ public final class MainActivity extends Activity {
 
     private void renderMessage(String sender, String text) {
         boolean isUser = sender.equals("Sen");
+        boolean isError = sender.equals("Hata");
         LinearLayout message = new LinearLayout(this);
         message.setOrientation(LinearLayout.VERTICAL);
         message.setGravity(isUser ? Gravity.END : Gravity.START);
         message.setPadding(0, 0, 0, dp(8));
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         LinearLayout bubble = new LinearLayout(this);
         bubble.setOrientation(LinearLayout.VERTICAL);
         bubble.setPadding(dp(14), dp(10), dp(14), dp(10));
-        bubble.setBackground(roundedBackground(isUser ? 0xFF17362F : 0xFF17222E,
-                dp(18), isUser ? 0xFF285B4D : 0xFF2A3A49));
+        bubble.setBackground(roundedBackground(isError ? 0xFF392421 : isUser ? 0xFF17362F : 0xFF17222E,
+                dp(18), isError ? 0xFF67413B : isUser ? 0xFF285B4D : 0xFF2A3A49));
         TextView author = new TextView(this);
         author.setText(isUser ? R.string.message_author_user
                 : sender.equals("Çip") ? R.string.message_author_assistant : R.string.message_author_info);
@@ -1780,6 +1976,7 @@ public final class MainActivity extends Activity {
         author.setLetterSpacing(0.08f);
         author.setTypeface(null, android.graphics.Typeface.BOLD);
         author.setTextColor(isUser ? 0xFF70E7BD
+                : isError ? 0xFFFFA99B
                 : sender.equals("Çip") ? 0xFF8AC9E8 : 0xFFFFB18D);
         bubble.addView(author);
         TextView body = new TextView(this);
@@ -1788,6 +1985,7 @@ public final class MainActivity extends Activity {
         body.setTextColor(0xFFE1EAF0);
         body.setLineSpacing(dp(2), 1.0f);
         body.setPadding(0, dp(3), 0, 0);
+        bubble.setContentDescription(author.getText() + ": " + text);
         int conversationWidth = getResources().getDisplayMetrics().widthPixels - dp(68);
         body.setMaxWidth(Math.max(dp(120), (int) (conversationWidth * 0.8f) - dp(28)));
         bubble.addView(body);
@@ -1822,6 +2020,7 @@ public final class MainActivity extends Activity {
         busy = value;
         sendButton.setEnabled(!value);
         recordButton.setEnabled(!value);
+        messageInput.setEnabled(!value);
         sendButton.setText(value ? "Bekle..." : "Gönder");
         sendButton.setAlpha(value ? 0.65f : 1f);
         if (assistantThinking != null) {
@@ -1829,7 +2028,7 @@ public final class MainActivity extends Activity {
             assistantThinking.setVisibility(value ? View.VISIBLE : View.GONE);
             if (value) {
                 assistantThinkingDots = 0;
-                assistantThinking.setText("Çip düşünüyor");
+                assistantThinking.setText(R.string.conversation_loading);
                 assistantStatusHandler.postDelayed(assistantThinkingRunnable, 450);
             }
         }
@@ -2024,15 +2223,21 @@ public final class MainActivity extends Activity {
         if (requestCode == REQUEST_OPEN_FILE) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 addMessage("Çip", "Seçilen dosya: " + selectedFileName(data.getData()));
+            } else if (resultCode == RESULT_CANCELED) {
+                addMessage("BİLGİ", "Dosya seçimi iptal edildi.");
             }
             resumeWakeWordServiceIfActive();
         } else if (requestCode == REQUEST_PICK_CALL || requestCode == REQUEST_PICK_SMS) {
             if (resultCode == RESULT_OK && data != null) {
                 handlePickedPhone(data.getData(), requestCode == REQUEST_PICK_SMS);
             } else {
+                addMessage("BİLGİ", "Kişi seçimi iptal edildi.");
                 resumeWakeWordServiceIfActive();
             }
         } else if (requestCode == REQUEST_NATIVE_ACTIVITY) {
+            if (resultCode == RESULT_CANCELED) {
+                addMessage("BİLGİ", "Dış uygulama işlemi iptal edildi.");
+            }
             resumeWakeWordServiceIfActive();
         } else if (requestCode == REQUEST_TRANSFER_SAVE) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
