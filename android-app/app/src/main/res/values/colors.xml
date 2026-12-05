@@ -4,8 +4,8 @@
     <color name="palette_surface_raised">#1B2440</color>
     <color name="palette_surface_input">#202A46</color>
     <color name="palette_border">#6276A8</color>
-    <color name="palette_border_success">#526F7D</color>
-    <color name="palette_border_danger">#9A5B6E</color>
+    <color name="palette_border_success">#D8FFF1</color>
+    <color name="palette_border_danger">#FFF0F4</color>
     <color name="palette_header_start">#40467F</color>
     <color name="palette_header_end">#6C5CC8</color>
     <color name="palette_primary">#6C5CC8</color>
@@ -15,11 +15,11 @@
     <color name="palette_text_muted">#A9B2D3</color>
     <color name="palette_text_header">#FFFFFF</color>
     <color name="palette_accent">#C6B9FF</color>
-    <color name="palette_success">#9BE7CF</color>
-    <color name="palette_success_surface">#263C44</color>
-    <color name="palette_warning">#FFD08A</color>
-    <color name="palette_warning_surface">#413424</color>
-    <color name="palette_danger">#FFC0CF</color>
-    <color name="palette_danger_surface">#462735</color>
-    <color name="palette_recording">#9E3454</color>
+    <color name="palette_success">#E6FFF7</color>
+    <color name="palette_success_surface">#397D70</color>
+    <color name="palette_warning">#FFF8E8</color>
+    <color name="palette_warning_surface">#916A37</color>
+    <color name="palette_danger">#FFF0F4</color>
+    <color name="palette_danger_surface">#B64A68</color>
+    <color name="palette_recording">#B84969</color>
 </resources>

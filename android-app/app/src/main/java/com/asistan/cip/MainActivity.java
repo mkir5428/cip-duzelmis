@@ -257,7 +257,7 @@ public final class MainActivity extends Activity {
         header.addView(titleBlock, new LinearLayout.LayoutParams(0, -2, 1));
         Button settings = new Button(this);
         settings.setText(R.string.settings_button);
-        styleButton(settings, 0x33FFFFFF, getColor(R.color.palette_text_header), 0x66FFFFFF);
+        styleButton(settings, 0x33000000, getColor(R.color.palette_text_header), 0x66FFFFFF);
         settings.setContentDescription(getString(R.string.settings_content_description));
         settings.setOnClickListener(view -> showSettings());
         header.addView(settings);
