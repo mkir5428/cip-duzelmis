@@ -62,6 +62,16 @@ log = logging.getLogger("cip-sunucu")
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25_000_000
 
+ATTACHMENT_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+ATTACHMENT_MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+ATTACHMENT_MAX_TEXT_BYTES = 2 * 1024 * 1024
+ATTACHMENT_ALLOWED_MIME_TYPES = {
+    "image/jpeg": ATTACHMENT_MAX_IMAGE_BYTES,
+    "image/png": ATTACHMENT_MAX_IMAGE_BYTES,
+    "text/plain": ATTACHMENT_MAX_TEXT_BYTES,
+    "application/pdf": ATTACHMENT_MAX_DOCUMENT_BYTES,
+}
+
 WORKSPACE_MAX_REQUEST_BYTES = 512 * 1024
 WORKSPACE_MAX_INSTRUCTION_CHARS = 4_000
 WORKSPACE_MAX_FILES = 8
@@ -317,6 +327,53 @@ def claude_cevap(metin: str, gecmis: list = None, profil: str = "") -> str:
         })
 
     return "Bir cevap üretemedim."
+
+
+def claude_ek_cevap(metin: str, mime_type: str, attachment_bytes: bytes,
+                    gecmis: list = None) -> str:
+    sistem = KISILIK + "\n\nŞu an: " + simdi_metni()
+    mesajlar = list(gecmis or [])
+    attachment_block = None
+    if mime_type in {"image/jpeg", "image/png"}:
+        attachment_block = {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": mime_type,
+                "data": base64.b64encode(attachment_bytes).decode("ascii"),
+            },
+        }
+    elif mime_type == "application/pdf":
+        attachment_block = {
+            "type": "document",
+            "source": {
+                "type": "base64",
+                "media_type": "application/pdf",
+                "data": base64.b64encode(attachment_bytes).decode("ascii"),
+            },
+        }
+    elif mime_type == "text/plain":
+        attachment_block = {
+            "type": "text",
+            "text": attachment_bytes.decode("utf-8", "strict")[:ATTACHMENT_MAX_TEXT_BYTES],
+        }
+    if attachment_block is None:
+        raise ValueError("unsupported_attachment_type")
+
+    content = [attachment_block]
+    prompt = (metin or "").strip()
+    if prompt:
+        content.append({"type": "text", "text": prompt})
+    else:
+        content.append({"type": "text", "text": "Bu ekin içeriğini kısaca açıkla."})
+    mesajlar.append({"role": "user", "content": content})
+    yanit = claude_istemci().messages.create(
+        model=os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5"),
+        max_tokens=ASISTAN_MAX_YANIT_TOKEN,
+        system=sistem,
+        messages=mesajlar,
+    )
+    return _asistan_metin_yaniti(yanit)
 
 
 def _asistan_metin_yaniti(yanit) -> str:
@@ -1780,6 +1837,89 @@ def saglik():
         "AI: /komut?text=...  /cevir  /ozet  /temizle\n"
         "Araçlar: /hava?sehir=...  /hesap?ifade=...  /seslendir?metin=..."
     )
+
+
+def _attachment_magic_matches(mime_type, payload):
+    if mime_type == "image/jpeg":
+        return len(payload) >= 3 and payload[:3] == b"\xff\xd8\xff"
+    if mime_type == "image/png":
+        return payload.startswith(b"\x89PNG\r\n\x1a\n")
+    if mime_type == "application/pdf":
+        return payload.startswith(b"%PDF-")
+    if mime_type == "text/plain":
+        try:
+            payload.decode("utf-8", "strict")
+            return b"\x00" not in payload
+        except UnicodeDecodeError:
+            return False
+    return False
+
+
+@app.route("/ek/komut", methods=["POST"])
+def ek_komut():
+    if not request.mimetype == "multipart/form-data":
+        return duz_metin("Ek gönderimi multipart/form-data olmalı.", 415)
+    attachment = request.files.get("attachment")
+    if attachment is None:
+        return duz_metin("Ek dosya eksik.", 400)
+    mime_type = (attachment.mimetype or "").split(";", 1)[0].strip().lower()
+    limit = ATTACHMENT_ALLOWED_MIME_TYPES.get(mime_type)
+    if limit is None:
+        return duz_metin("Bu dosya türü desteklenmiyor.", 415)
+
+    total = 0
+    chunks = []
+    try:
+        while True:
+            chunk = attachment.stream.read(8192)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > limit:
+                return duz_metin("Ek dosya izin verilen boyutu aşıyor.", 413)
+            chunks.append(chunk)
+        attachment_bytes = b"".join(chunks)
+        if not attachment_bytes:
+            return duz_metin("Ek dosya boş olamaz.", 400)
+        if not _attachment_magic_matches(mime_type, attachment_bytes):
+            return duz_metin("Dosya içeriği bildirilen türle eşleşmiyor.", 415)
+
+        metin = (request.form.get("text", "") or "").strip()
+        if len(metin) > 20_000:
+            return duz_metin("Komut çok uzun.", 400)
+        session = (request.form.get("session", "") or "").strip()
+        if len(session) > 128:
+            return duz_metin("Oturum kimliği geçersiz.", 400)
+        gecmis_text = (request.form.get("gecmis", "") or "").strip()
+        if len(gecmis_text) > 20_000:
+            return duz_metin("Konuşma geçmişi çok uzun.", 400)
+        gecmis = []
+        if gecmis_text:
+            try:
+                parsed_history = json.loads(gecmis_text)
+                if isinstance(parsed_history, list):
+                    for entry in parsed_history[-40:]:
+                        if not isinstance(entry, dict):
+                            continue
+                        role = entry.get("role")
+                        content = entry.get("content")
+                        if role in {"user", "assistant"} and isinstance(content, str):
+                            gecmis.append({"role": role, "content": content[:2000]})
+            except (json.JSONDecodeError, TypeError):
+                return duz_metin("Konuşma geçmişi biçimi geçersiz.", 400)
+
+        if mime_type == "text/plain":
+            try:
+                attachment_bytes.decode("utf-8", "strict")
+            except UnicodeDecodeError:
+                return duz_metin("Metin dosyası UTF-8 olmalı.", 415)
+        cevap = claude_ek_cevap(metin, mime_type, attachment_bytes, gecmis)
+        return duz_metin(cevap)
+    except Exception:
+        log.error("Attachment provider request failed")
+        return duz_metin("Ek dosya işlenemedi. Biraz sonra tekrar dener misin?", 502)
+    finally:
+        attachment.close()
 
 
 @app.route("/komut", methods=["GET", "POST"])

@@ -185,6 +185,72 @@ class KimlikDogrulamaTest(unittest.TestCase):
     def setUp(self):
         self.client = voice_server.app.test_client()
 
+    def test_attachment_route_requires_bearer_auth(self):
+        with patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}):
+            response = self.client.post(
+                "/ek/komut",
+                data={"attachment": (io.BytesIO(b"test"), "notes.txt",
+                                     "text/plain")},
+                content_type="multipart/form-data",
+            )
+        self.assertEqual(response.status_code, 401)
+
+    def test_attachment_route_rejects_mime_spoofing(self):
+        with patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}):
+            response = self.client.post(
+                "/ek/komut",
+                data={"attachment": (io.BytesIO(b"not-a-png"), "image.png",
+                                     "image/png")},
+                content_type="multipart/form-data",
+                headers={"Authorization": "Bearer test-key"},
+            )
+        self.assertEqual(response.status_code, 415)
+
+    def test_attachment_route_rejects_oversized_text(self):
+        with patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}):
+            response = self.client.post(
+                "/ek/komut",
+                data={"attachment": (io.BytesIO(b"x" * (2 * 1024 * 1024 + 1)),
+                                     "large.txt", "text/plain")},
+                content_type="multipart/form-data",
+                headers={"Authorization": "Bearer test-key"},
+            )
+        self.assertEqual(response.status_code, 413)
+
+    def test_attachment_route_accepts_only_explicit_mime_allowlist(self):
+        with patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}):
+            response = self.client.post(
+                "/ek/komut",
+                data={"attachment": (io.BytesIO(b"fake"), "notes.exe"),
+                      "text": "Bu dosyayı incele"},
+                content_type="multipart/form-data",
+                headers={"Authorization": "Bearer test-key"},
+            )
+        self.assertIn(response.status_code, {415, 400})
+
+    def test_attachment_route_passes_bounded_text_to_provider_without_name_or_body_logging(self):
+        with (
+            patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}),
+            patch("voice_server.claude_ek_cevap", return_value="Dosya incelendi.") as provider,
+        ):
+            response = self.client.post(
+                "/ek/komut",
+                data={"attachment": (io.BytesIO("Merhaba".encode("utf-8")),
+                                     "notes.txt",
+                                     "text/plain"),
+                      "text": "Özetle",
+                      "session": "mobile-session",
+                      "gecmis": "[]"},
+                content_type="multipart/form-data",
+                headers={"Authorization": "Bearer test-key"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_data(as_text=True), "Dosya incelendi.")
+        args = provider.call_args.args
+        self.assertEqual(args[0], "Özetle")
+        self.assertEqual(args[1], "text/plain")
+        self.assertEqual(args[2], b"Merhaba")
+
     def test_saglik_sayfasi_api_anahtarsiz_acik(self):
         with patch.dict(os.environ, {"ASISTAN_API_KEY": ""}):
             response = self.client.get("/")
