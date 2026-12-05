@@ -207,12 +207,18 @@ class KimlikDogrulamaTest(unittest.TestCase):
         self.assertEqual(response.status_code, 415)
 
     def test_attachment_route_rejects_oversized_text(self):
+        boundary = "attachment-test-boundary"
+        payload = b"x" * (2 * 1024 * 1024 + 1)
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="attachment"; filename="large.txt"\r\n'
+            "Content-Type: text/plain\r\n\r\n"
+        ).encode("ascii") + payload + f"\r\n--{boundary}--\r\n".encode("ascii")
         with patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}):
             response = self.client.post(
                 "/ek/komut",
-                data={"attachment": (io.BytesIO(b"x" * (2 * 1024 * 1024 + 1)),
-                                     "large.txt", "text/plain")},
-                content_type="multipart/form-data",
+                data=body,
+                content_type=f"multipart/form-data; boundary={boundary}",
                 headers={"Authorization": "Bearer test-key"},
             )
         self.assertEqual(response.status_code, 413)
