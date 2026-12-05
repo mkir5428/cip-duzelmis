@@ -229,16 +229,18 @@ public final class MainActivity extends Activity {
         mainRoot = root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(12), dp(16), dp(12));
-        root.setBackgroundColor(getColor(R.color.palette_background));
+        GradientDrawable canvasBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, new int[]{
+                        getColor(R.color.palette_background_glow),
+                        getColor(R.color.palette_background)});
+        root.setBackground(canvasBackground);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(20), dp(14), dp(14), dp(14));
-        GradientDrawable headerBackground = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, new int[]{
-                        getColor(R.color.palette_header_start), getColor(R.color.palette_header_end)});
-        headerBackground.setCornerRadius(dp(26));
+        android.graphics.drawable.Drawable headerBackground =
+                getDrawable(R.drawable.bg_premium_header).mutate();
         header.setBackground(headerBackground);
         header.setElevation(dp(4));
         LinearLayout titleBlock = new LinearLayout(this);
@@ -252,7 +254,7 @@ public final class MainActivity extends Activity {
         TextView subtitle = new TextView(this);
         subtitle.setText(R.string.screen_subtitle);
         subtitle.setTextSize(13);
-        subtitle.setTextColor(getColor(R.color.palette_text_header));
+        subtitle.setTextColor(getColor(R.color.palette_text_secondary));
         titleBlock.addView(subtitle);
         header.addView(titleBlock, new LinearLayout.LayoutParams(0, -2, 1));
         Button settings = new Button(this);
@@ -285,6 +287,9 @@ public final class MainActivity extends Activity {
         onlineLabel.setText(R.string.conversation_ready);
         onlineLabel.setTextSize(12);
         onlineLabel.setTextColor(getColor(R.color.palette_success));
+        onlineLabel.setPadding(dp(10), dp(5), dp(10), dp(5));
+        onlineLabel.setBackground(roundedBackground(getColor(R.color.palette_success_surface),
+                dp(14), getColor(R.color.palette_border_success)));
         chatHeader.addView(onlineLabel);
         chatPanel.addView(chatHeader);
 
@@ -534,47 +539,143 @@ public final class MainActivity extends Activity {
                 "Uygulama aç",
                 "Takvim etkinliği"
         };
-        new AlertDialog.Builder(this)
-                .setTitle("Ekle veya işlem başlat")
-                .setMessage("Resim ve dosyalar yalnızca seçilir; bu sürüm içeriklerini asistan sohbetine yüklemez. Dış işlemler ayrıca onay ister.")
-                .setItems(actions, (dialog, which) -> {
-                    switch (which) {
-                        case 0:
-                            openImagePicker();
-                            break;
-                        case 1:
-                            handleAssistantCommand("dosya seç");
-                            break;
-                        case 2:
-                            showTransferDialog();
-                            break;
-                        case 3:
-                            handleAssistantCommand("kişiyi ara");
-                            break;
-                        case 4:
-                            handleAssistantCommand("mesaj gönder");
-                            break;
-                        case 5:
-                            showNavigationDialog();
-                            break;
-                        case 6:
-                            showSearchDialog();
-                            break;
-                        case 7:
-                            handleAssistantCommand("müzik aç");
-                            break;
-                        case 8:
-                            showAppPickerDialog();
-                            break;
-                        case 9:
-                            handleAssistantCommand("takvime etkinlik ekle");
-                            break;
-                        default:
-                            break;
-                    }
-                })
-                .setNegativeButton("Kapat", null)
-                .show();
+        String[] glyphs = {"▧", "▣", "↔", "◉", "✉", "⌖", "⌕", "♫", "◇", "▦"};
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(18), dp(12), dp(18), dp(18));
+        sheet.setBackground(roundedBackground(getColor(R.color.palette_surface), dp(28),
+                getColor(R.color.palette_border_subtle)));
+
+        View handle = new View(this);
+        GradientDrawable handleShape = new GradientDrawable();
+        handleShape.setColor(getColor(R.color.palette_border_warm));
+        handleShape.setCornerRadius(dp(3));
+        handle.setBackground(handleShape);
+        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(42), dp(4));
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
+        handleParams.bottomMargin = dp(14);
+        sheet.addView(handle, handleParams);
+
+        TextView title = new TextView(this);
+        title.setText("Ekle veya işlem başlat");
+        title.setTextSize(20);
+        title.setTextColor(getColor(R.color.palette_text_primary));
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        sheet.addView(title);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("İçerik veya yardımcı eylem seç");
+        subtitle.setTextSize(13);
+        subtitle.setTextColor(getColor(R.color.palette_text_secondary));
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
+        subtitleParams.topMargin = dp(3);
+        subtitleParams.bottomMargin = dp(12);
+        sheet.addView(subtitle, subtitleParams);
+
+        ScrollView actionScroll = new ScrollView(this);
+        actionScroll.setFillViewport(false);
+        LinearLayout actionList = new LinearLayout(this);
+        actionList.setOrientation(LinearLayout.VERTICAL);
+        actionScroll.addView(actionList);
+        int listHeight = Math.min(dp(440), (int) (getResources().getDisplayMetrics().heightPixels * 0.48f));
+        sheet.addView(actionScroll, new LinearLayout.LayoutParams(-1, listHeight));
+        List<View> actionRows = new ArrayList<>();
+        for (int i = 0; i < actions.length; i++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(6), dp(14), dp(6));
+            row.setFocusable(true);
+            row.setClickable(true);
+            row.setContentDescription(actions[i]);
+            int fill = getColor(R.color.palette_surface_raised);
+            int outline = i < 3 ? getColor(R.color.palette_border_warm)
+                    : getColor(R.color.palette_border);
+            GradientDrawable rowShape = roundedBackground(fill, dp(17), outline);
+            GradientDrawable rowMask = roundedBackground(Color.WHITE, dp(17), 0x00FFFFFF);
+            row.setBackground(new RippleDrawable(
+                    ColorStateList.valueOf(getColor(R.color.palette_primary)), rowShape, rowMask));
+
+            TextView glyph = new TextView(this);
+            glyph.setText(glyphs[i]);
+            glyph.setTextSize(19);
+            glyph.setGravity(Gravity.CENTER);
+            glyph.setTextColor(getColor(R.color.palette_accent));
+            glyph.setBackground(roundedBackground(getColor(R.color.palette_primary_soft),
+                    dp(13), getColor(R.color.palette_border_subtle)));
+            row.addView(glyph, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            TextView label = new TextView(this);
+            label.setText(actions[i]);
+            label.setTextSize(15);
+            label.setTextColor(getColor(R.color.palette_text_primary));
+            label.setPadding(dp(12), 0, 0, 0);
+            row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, dp(54));
+            rowParams.bottomMargin = dp(7);
+            actionList.addView(row, rowParams);
+            actionRows.add(row);
+        }
+
+        TextView disclosure = new TextView(this);
+        disclosure.setText("Resim ve dosyalar yalnızca seçilir; bu sürüm içeriklerini asistan sohbetine yüklemez. Dış işlemler ayrıca onay ister.");
+        disclosure.setTextSize(12);
+        disclosure.setTextColor(getColor(R.color.palette_text_muted));
+        disclosure.setPadding(dp(12), dp(10), dp(12), dp(10));
+        disclosure.setBackground(roundedBackground(getColor(R.color.palette_surface_raised),
+                dp(14), getColor(R.color.palette_border_subtle)));
+        LinearLayout.LayoutParams disclosureParams = new LinearLayout.LayoutParams(-1, -2);
+        disclosureParams.topMargin = dp(10);
+        sheet.addView(disclosure, disclosureParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(sheet).create();
+        for (int i = 0; i < actionRows.size(); i++) {
+            final int which = i;
+            actionRows.get(i).setOnClickListener(view -> {
+                dialog.dismiss();
+                switch (which) {
+                    case 0:
+                        openImagePicker();
+                        break;
+                    case 1:
+                        handleAssistantCommand("dosya seç");
+                        break;
+                    case 2:
+                        showTransferDialog();
+                        break;
+                    case 3:
+                        handleAssistantCommand("kişiyi ara");
+                        break;
+                    case 4:
+                        handleAssistantCommand("mesaj gönder");
+                        break;
+                    case 5:
+                        showNavigationDialog();
+                        break;
+                    case 6:
+                        showSearchDialog();
+                        break;
+                    case 7:
+                        handleAssistantCommand("müzik aç");
+                        break;
+                    case 8:
+                        showAppPickerDialog();
+                        break;
+                    case 9:
+                        handleAssistantCommand("takvime etkinlik ekle");
+                        break;
+                    default:
+                        break;
+                }
+            });
+        }
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(-1, -2);
+            dialog.getWindow().setGravity(Gravity.BOTTOM);
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            android.view.WindowManager.LayoutParams params = dialog.getWindow().getAttributes();
+            params.dimAmount = 0.62f;
+            dialog.getWindow().setAttributes(params);
+        }
     }
 
     private void openImagePicker() {
@@ -674,33 +775,87 @@ public final class MainActivity extends Activity {
     }
 
     private void showSettings() {
+        LinearLayout settingsRoot = new LinearLayout(this);
+        settingsRoot.setOrientation(LinearLayout.VERTICAL);
+        settingsRoot.setBackgroundColor(getColor(R.color.palette_background));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(22), dp(22), dp(16), dp(20));
+        android.graphics.drawable.Drawable headerBackground =
+                getDrawable(R.drawable.bg_premium_header).mutate();
+        header.setBackground(headerBackground);
+        LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(-1, -2);
+        headerParams.setMargins(dp(14), dp(14), dp(14), 0);
+        settingsRoot.addView(header, headerParams);
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        TextView eyebrow = new TextView(this);
+        eyebrow.setText("ÇİP  /  KİŞİSEL ALAN");
+        eyebrow.setTextSize(10);
+        eyebrow.setLetterSpacing(0.16f);
+        eyebrow.setTextColor(getColor(R.color.palette_accent));
+        eyebrow.setTypeface(null, android.graphics.Typeface.BOLD);
+        heading.addView(eyebrow);
+        TextView settingsTitle = new TextView(this);
+        settingsTitle.setText("Ayarlar");
+        settingsTitle.setTextSize(28);
+        settingsTitle.setTextColor(getColor(R.color.palette_text_header));
+        settingsTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        heading.addView(settingsTitle);
+        TextView settingsSubtitle = new TextView(this);
+        settingsSubtitle.setText("Bağlantın ve gizlilik kontrollerin");
+        settingsSubtitle.setTextSize(13);
+        settingsSubtitle.setTextColor(getColor(R.color.palette_text_secondary));
+        heading.addView(settingsSubtitle);
+        header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button closeButton = new Button(this);
+        closeButton.setText("×");
+        closeButton.setTextSize(25);
+        closeButton.setContentDescription("Ayarları kapat");
+        styleButton(closeButton, getColor(R.color.palette_primary_soft),
+                getColor(R.color.palette_text_header), getColor(R.color.palette_border_warm));
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        closeParams.leftMargin = dp(8);
+        header.addView(closeButton, closeParams);
+
+        ScrollView settingsScroll = new ScrollView(this);
+        settingsScroll.setFillViewport(false);
+        settingsScroll.setClipToPadding(false);
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(20), dp(8), dp(20), 0);
+        form.setPadding(dp(18), dp(18), dp(18), dp(20));
+        settingsScroll.addView(form);
+        settingsRoot.addView(settingsScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView listeningTitle = new TextView(this);
-        listeningTitle.setText("Sürekli dinleme");
-        listeningTitle.setTextSize(15);
-        listeningTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        form.addView(listeningTitle);
+        LinearLayout listeningCard = settingsCard();
+        addSettingsSectionHeading(listeningCard, "01  /  GİZLİLİK", "Sürekli dinleme",
+                "Hey Çip yalnızca sen başlattığında, bu cihazda dinler.");
         wakeStatus = new TextView(this);
         wakeStatus.setText(WakeWordService.isRunning()
                 ? "Hey Çip için cihaz üstünde dinleme açık."
                 : getString(R.string.wake_status_off));
         wakeStatus.setTextSize(13);
         wakeStatus.setTextColor(getColor(R.color.palette_text_secondary));
-        wakeStatus.setPadding(0, dp(4), 0, dp(8));
+        wakeStatus.setPadding(dp(10), dp(8), dp(10), dp(8));
         wakeStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         wakeIndicator = new TextView(this);
-        wakeIndicator.setText("●");
-        wakeIndicator.setTextSize(14);
+        wakeIndicator.setText("✦");
+        wakeIndicator.setTextSize(16);
         wakeIndicator.setTextColor(WakeWordService.isRunning()
                 ? getColor(R.color.palette_success) : getColor(R.color.palette_text_muted));
         wakeIndicator.setGravity(Gravity.CENTER);
         LinearLayout wakeRow = new LinearLayout(this);
         wakeRow.setGravity(Gravity.CENTER_VERTICAL);
-        wakeRow.addView(wakeIndicator, new LinearLayout.LayoutParams(dp(28), dp(40)));
+        wakeRow.setBackground(roundedBackground(getColor(R.color.palette_surface_raised),
+                dp(15), getColor(R.color.palette_border_subtle)));
+        wakeRow.addView(wakeIndicator, new LinearLayout.LayoutParams(dp(40), dp(44)));
         wakeRow.addView(wakeStatus, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams wakeRowParams = new LinearLayout.LayoutParams(-1, -2);
+        wakeRowParams.topMargin = dp(14);
+        listeningCard.addView(wakeRow, wakeRowParams);
         wakeWordButton = new Button(this);
         wakeWordButton.setText(WakeWordService.isRunning()
                 ? R.string.wake_button_stop : R.string.wake_button_start);
@@ -709,30 +864,40 @@ public final class MainActivity extends Activity {
                         : getColor(R.color.palette_success_surface),
                 WakeWordService.isRunning() ? getColor(R.color.palette_warning)
                         : getColor(R.color.palette_success),
-                WakeWordService.isRunning() ? getColor(R.color.palette_border_danger)
+                WakeWordService.isRunning() ? getColor(R.color.palette_border_warning)
                         : getColor(R.color.palette_border_success));
         wakeWordButton.setOnClickListener(view -> toggleWakeWordService());
         wakeWordButton.setContentDescription("Sürekli dinlemeyi aç veya kapat");
-        form.addView(wakeRow);
-        form.addView(wakeWordButton, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams wakeButtonParams = new LinearLayout.LayoutParams(-1, -2);
+        wakeButtonParams.topMargin = dp(10);
+        listeningCard.addView(wakeWordButton, wakeButtonParams);
         TextView wakePrivacyNote = new TextView(this);
         wakePrivacyNote.setText(R.string.wake_privacy_note);
         wakePrivacyNote.setTextSize(12);
         wakePrivacyNote.setTextColor(getColor(R.color.palette_text_muted));
-        wakePrivacyNote.setPadding(0, dp(4), 0, dp(12));
-        form.addView(wakePrivacyNote);
+        wakePrivacyNote.setPadding(dp(2), dp(12), dp(2), 0);
+        listeningCard.addView(wakePrivacyNote);
+        form.addView(listeningCard);
 
+        LinearLayout connectionCard = settingsCard();
+        addSettingsSectionHeading(connectionCard, "02  /  BAĞLANTI", "Çip sunucusu",
+                "Güvenli bağlantı adresini ve cihaz anahtarını yönet.");
         EditText urlInput = new EditText(this);
         urlInput.setSingleLine(true);
         urlInput.setHint("Sunucu adresi (https://...)");
+        urlInput.setContentDescription("Çip sunucu adresi");
         urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setText(preferences.getString(KEY_SERVER_URL, ""));
-        form.addView(urlInput);
+        styleSettingsInput(urlInput);
+        addSettingsFieldLabel(connectionCard, "SUNUCU ADRESİ");
+        connectionCard.addView(urlInput);
 
         EditText keyInput = new EditText(this);
         keyInput.setSingleLine(true);
         keyInput.setHint("ASISTAN_API_KEY");
+        keyInput.setContentDescription("Cihaz API anahtarı");
         keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        styleSettingsInput(keyInput);
         String currentApiKey;
         try {
             currentApiKey = readApiKey();
@@ -741,49 +906,78 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
         }
         keyInput.setText(currentApiKey);
-        form.addView(keyInput);
+        LinearLayout.LayoutParams keyParams = new LinearLayout.LayoutParams(-1, -2);
+        keyParams.topMargin = dp(12);
+        connectionCard.addView(fieldLabel("CİHAZ API ANAHTARI"));
+        connectionCard.addView(keyInput, keyParams);
+        TextView securityNote = new TextView(this);
+        securityNote.setText("Anahtar bu cihazda şifreli saklanır ve sunucuya yalnızca güvenli bağlantıyla gönderilir.");
+        securityNote.setTextSize(12);
+        securityNote.setTextColor(getColor(R.color.palette_text_muted));
+        securityNote.setPadding(dp(2), dp(12), dp(2), 0);
+        connectionCard.addView(securityNote);
+        LinearLayout.LayoutParams connectionParams = new LinearLayout.LayoutParams(-1, -2);
+        connectionParams.topMargin = dp(14);
+        form.addView(connectionCard, connectionParams);
 
-        ScrollView settingsScroll = new ScrollView(this);
-        settingsScroll.setFillViewport(false);
-        settingsScroll.addView(form);
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Ayarlar")
-                .setMessage("Dinleme, sunucu bağlantısı ve güvenli API anahtarı ayarları. Anahtar bu cihazda şifreli saklanır.")
-                .setView(settingsScroll)
-                .setPositiveButton("Kaydet", null)
-                .setNeutralButton("Anahtarı sil", null)
-                .setNegativeButton("İptal", null)
-                .create();
-        dialog.setOnShowListener(ignored -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                String serverUrl = urlInput.getText().toString().trim();
-                String apiKey = keyInput.getText().toString().trim();
-                Uri uri = Uri.parse(serverUrl);
-                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-                    urlInput.setError("https:// ile başlayan geçerli bir adres gir.");
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(18), dp(12), dp(18), dp(14));
+        footer.setBackgroundColor(getColor(R.color.palette_surface));
+        View footerRule = new View(this);
+        footerRule.setBackgroundColor(getColor(R.color.palette_border_subtle));
+        settingsRoot.addView(footerRule, new LinearLayout.LayoutParams(-1, dp(1)));
+        Button deleteKeyButton = new Button(this);
+        deleteKeyButton.setText("Anahtarı sil");
+        styleButton(deleteKeyButton, getColor(R.color.palette_danger_surface),
+                getColor(R.color.palette_danger), getColor(R.color.palette_border_danger));
+        footer.addView(deleteKeyButton, new LinearLayout.LayoutParams(0, -2, 1));
+        Button saveButton = new Button(this);
+        saveButton.setText("Kaydet");
+        styleButton(saveButton, getColor(R.color.palette_primary),
+                getColor(R.color.palette_text_header), 0x00FFFFFF);
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(0, -2, 1);
+        saveParams.leftMargin = dp(10);
+        footer.addView(saveButton, saveParams);
+        settingsRoot.addView(footer);
+
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.setContentView(settingsRoot);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(false);
+        closeButton.setOnClickListener(view -> dialog.dismiss());
+        saveButton.setOnClickListener(view -> {
+            String serverUrl = urlInput.getText().toString().trim();
+            String apiKey = keyInput.getText().toString().trim();
+            Uri uri = Uri.parse(serverUrl);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+                urlInput.setError("https:// ile başlayan geçerli bir adres gir.");
+                return;
+            }
+            try {
+                if (apiKey.isEmpty() && readApiKey().isEmpty()) {
+                    keyInput.setError("Sunucu API anahtarını gir.");
                     return;
                 }
-                try {
-                    if (apiKey.isEmpty() && readApiKey().isEmpty()) {
-                        keyInput.setError("Sunucu API anahtarını gir.");
-                        return;
-                    }
-                } catch (IllegalStateException error) {
-                    keyInput.setError(error.getMessage());
-                    return;
+            } catch (IllegalStateException error) {
+                keyInput.setError(error.getMessage());
+                return;
+            }
+            try {
+                if (!apiKey.isEmpty()) {
+                    saveApiKey(apiKey);
                 }
-                try {
-                    if (!apiKey.isEmpty()) {
-                        saveApiKey(apiKey);
-                    }
-                    preferences.edit().putString(KEY_SERVER_URL, trimTrailingSlash(serverUrl)).apply();
-                    dialog.dismiss();
-                    Toast.makeText(this, "Ayarlar kaydedildi.", Toast.LENGTH_SHORT).show();
-                } catch (Exception error) {
-                    Toast.makeText(this, "Anahtar güvenli kaydedilemedi: " + error.getMessage(), Toast.LENGTH_LONG).show();
-                }
-            });
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
+                preferences.edit().putString(KEY_SERVER_URL, trimTrailingSlash(serverUrl)).apply();
+                dialog.dismiss();
+                Toast.makeText(this, "Ayarlar kaydedildi.", Toast.LENGTH_SHORT).show();
+            } catch (Exception error) {
+                Toast.makeText(this, "Anahtar güvenli kaydedilemedi: " + error.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+        deleteKeyButton.setOnClickListener(view -> new AlertDialog.Builder(this)
+                .setTitle("API anahtarı silinsin mi?")
+                .setMessage("Çip sunucusuna bağlanmak için daha sonra yeni bir anahtar girmen gerekir.")
+                .setPositiveButton("Anahtarı sil", (confirmDialog, which) -> {
                 try {
                     clearApiKey();
                     keyInput.setText("");
@@ -791,9 +985,72 @@ public final class MainActivity extends Activity {
                 } catch (Exception error) {
                     Toast.makeText(this, "Anahtar silinemedi: " + error.getMessage(), Toast.LENGTH_LONG).show();
                 }
-            });
-        });
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show());
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(-1, -1);
+            dialog.getWindow().setStatusBarColor(getColor(R.color.palette_header_start));
+            dialog.getWindow().setNavigationBarColor(getColor(R.color.palette_background));
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            dialog.getWindow().setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+    }
+
+    private LinearLayout settingsCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.setBackground(roundedBackground(getColor(R.color.palette_surface), dp(20),
+                getColor(R.color.palette_border_subtle)));
+        return card;
+    }
+
+    private void addSettingsSectionHeading(LinearLayout card, String eyebrow, String title, String detail) {
+        TextView label = fieldLabel(eyebrow);
+        card.addView(label);
+        TextView heading = new TextView(this);
+        heading.setText(title);
+        heading.setTextSize(19);
+        heading.setTextColor(getColor(R.color.palette_text_primary));
+        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
+        headingParams.topMargin = dp(4);
+        card.addView(heading, headingParams);
+        TextView description = new TextView(this);
+        description.setText(detail);
+        description.setTextSize(13);
+        description.setTextColor(getColor(R.color.palette_text_secondary));
+        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(-1, -2);
+        descriptionParams.topMargin = dp(4);
+        card.addView(description, descriptionParams);
+    }
+
+    private TextView fieldLabel(String text) {
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(10);
+        label.setLetterSpacing(0.13f);
+        label.setTextColor(getColor(R.color.palette_accent));
+        label.setTypeface(null, android.graphics.Typeface.BOLD);
+        return label;
+    }
+
+    private void addSettingsFieldLabel(LinearLayout card, String text) {
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
+        labelParams.topMargin = dp(16);
+        card.addView(fieldLabel(text), labelParams);
+    }
+
+    private void styleSettingsInput(EditText input) {
+        input.setTextColor(getColor(R.color.palette_text_primary));
+        input.setHintTextColor(getColor(R.color.palette_text_muted));
+        input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        input.setBackground(roundedBackground(getColor(R.color.palette_surface_input), dp(14),
+                getColor(R.color.palette_border)));
     }
 
     private void showTransferPairingDialog() {
@@ -1654,7 +1911,7 @@ public final class MainActivity extends Activity {
                     active ? getColor(R.color.palette_warning_surface)
                             : getColor(R.color.palette_success_surface),
                     active ? getColor(R.color.palette_warning) : getColor(R.color.palette_success),
-                    active ? getColor(R.color.palette_border_danger)
+                    active ? getColor(R.color.palette_border_warning)
                             : getColor(R.color.palette_border_success));
         }
     }
