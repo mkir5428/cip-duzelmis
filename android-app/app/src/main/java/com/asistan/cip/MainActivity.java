@@ -229,14 +229,15 @@ public final class MainActivity extends Activity {
         mainRoot = root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(12), dp(16), dp(12));
-        root.setBackgroundColor(0xFF09131B);
+        root.setBackgroundColor(getColor(R.color.palette_background));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(20), dp(14), dp(14), dp(14));
         GradientDrawable headerBackground = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, new int[]{0xFF234B59, 0xFF087F78});
+                GradientDrawable.Orientation.TL_BR, new int[]{
+                        getColor(R.color.palette_header_start), getColor(R.color.palette_header_end)});
         headerBackground.setCornerRadius(dp(26));
         header.setBackground(headerBackground);
         header.setElevation(dp(4));
@@ -245,18 +246,18 @@ public final class MainActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(R.string.screen_title);
         title.setTextSize(28);
-        title.setTextColor(Color.WHITE);
+        title.setTextColor(getColor(R.color.palette_text_header));
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         titleBlock.addView(title);
         TextView subtitle = new TextView(this);
         subtitle.setText(R.string.screen_subtitle);
         subtitle.setTextSize(13);
-        subtitle.setTextColor(0xFFE0F4EF);
+        subtitle.setTextColor(getColor(R.color.palette_text_header));
         titleBlock.addView(subtitle);
         header.addView(titleBlock, new LinearLayout.LayoutParams(0, -2, 1));
         Button settings = new Button(this);
         settings.setText(R.string.settings_button);
-        styleButton(settings, 0x33FFFFFF, Color.WHITE, 0x66FFFFFF);
+        styleButton(settings, 0x33FFFFFF, getColor(R.color.palette_text_header), 0x66FFFFFF);
         settings.setContentDescription(getString(R.string.settings_content_description));
         settings.setOnClickListener(view -> showSettings());
         header.addView(settings);
@@ -276,21 +277,21 @@ public final class MainActivity extends Activity {
         TextView conversationTitle = new TextView(this);
         conversationTitle.setText(R.string.screen_title);
         conversationTitle.setTextSize(17);
-        conversationTitle.setTextColor(0xFFE8F1F6);
+        conversationTitle.setTextColor(getColor(R.color.palette_text_primary));
         conversationTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         conversationTitle.setPadding(dp(8), 0, 0, 0);
         chatHeader.addView(conversationTitle, new LinearLayout.LayoutParams(0, -2, 1));
         TextView onlineLabel = new TextView(this);
         onlineLabel.setText(R.string.conversation_ready);
         onlineLabel.setTextSize(12);
-        onlineLabel.setTextColor(0xFF65E2B6);
+        onlineLabel.setTextColor(getColor(R.color.palette_success));
         chatHeader.addView(onlineLabel);
         chatPanel.addView(chatHeader);
 
         assistantThinking = new TextView(this);
         assistantThinking.setText("Çip düşünüyor…");
         assistantThinking.setTextSize(13);
-        assistantThinking.setTextColor(0xFF70E7BD);
+        assistantThinking.setTextColor(getColor(R.color.palette_accent));
         assistantThinking.setPadding(dp(6), dp(6), dp(6), dp(2));
         assistantThinking.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         assistantThinking.setVisibility(View.GONE);
@@ -328,7 +329,8 @@ public final class MainActivity extends Activity {
         attachmentButton.setText("+");
         attachmentButton.setTextSize(26);
         attachmentButton.setContentDescription(getString(R.string.attachment_content_description));
-        styleButton(attachmentButton, 0xFF1D3140, 0xFFB7D7E8, 0xFF304A5C);
+        styleButton(attachmentButton, getColor(R.color.palette_surface_input),
+                getColor(R.color.palette_text_secondary), getColor(R.color.palette_border));
         LinearLayout.LayoutParams attachmentParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         attachmentParams.rightMargin = dp(6);
         messageRow.addView(attachmentButton, attachmentParams);
@@ -342,23 +344,26 @@ public final class MainActivity extends Activity {
         messageInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
         messageInput.setTextSize(16);
         messageInput.setPadding(dp(12), dp(10), dp(12), dp(10));
-        messageInput.setTextColor(0xFFE8F1F6);
-        messageInput.setHintTextColor(0xFFA0B1BA);
-        messageInput.setBackground(roundedBackground(0xFF1A2B35, dp(18), 0xFF38545E));
+        messageInput.setTextColor(getColor(R.color.palette_text_primary));
+        messageInput.setHintTextColor(getColor(R.color.palette_text_muted));
+        messageInput.setBackground(roundedBackground(getColor(R.color.palette_surface_input),
+                dp(18), getColor(R.color.palette_border)));
         messageInput.setContentDescription(getString(R.string.message_content_description));
         messageRow.addView(messageInput, new LinearLayout.LayoutParams(0, -2, 1));
         recordButton = new Button(this);
         recordButton.setText(R.string.record_button);
         recordButton.setTextSize(20);
         recordButton.setContentDescription(getString(R.string.record_content_description));
-        styleButton(recordButton, 0xFF263844, 0xFFD8E8EC, 0xFF3B5661);
+        styleButton(recordButton, getColor(R.color.palette_surface_raised),
+                getColor(R.color.palette_text_primary), getColor(R.color.palette_border));
         LinearLayout.LayoutParams recordParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         recordParams.leftMargin = dp(6);
         messageRow.addView(recordButton, recordParams);
         recordButton.setOnClickListener(view -> toggleRecording());
         sendButton = new Button(this);
         sendButton.setText(R.string.send_button);
-        styleButton(sendButton, 0xFF087A69, Color.WHITE, 0x00FFFFFF);
+        styleButton(sendButton, getColor(R.color.palette_primary),
+                getColor(R.color.palette_text_header), 0x00FFFFFF);
         sendButton.setContentDescription(getString(R.string.send_content_description));
         sendButton.setOnClickListener(view -> sendText());
         LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(48), dp(48));
@@ -387,18 +392,20 @@ public final class MainActivity extends Activity {
         TextView transferTitle = new TextView(this);
         transferTitle.setText(R.string.transfer_title);
         transferTitle.setTextSize(14);
-        transferTitle.setTextColor(0xFFE8F1F6);
+        transferTitle.setTextColor(getColor(R.color.palette_text_primary));
         transferTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         transferHeader.addView(transferTitle, new LinearLayout.LayoutParams(0, -2, 1));
         Button pairButton = new Button(this);
         pairButton.setText(R.string.transfer_pair_button);
-        styleButton(pairButton, 0xFF1D3140, 0xFFB7D7E8, 0xFF304A5C);
+        styleButton(pairButton, getColor(R.color.palette_surface_input),
+                getColor(R.color.palette_text_secondary), getColor(R.color.palette_border));
         pairButton.setContentDescription(getString(R.string.transfer_pair_content_description));
         pairButton.setOnClickListener(view -> showTransferPairingDialog());
         transferHeader.addView(pairButton);
         transferToggleButton = new Button(this);
         transferToggleButton.setText(R.string.transfer_details_show);
-        styleButton(transferToggleButton, 0xFF202C37, 0xFFB7C7D2, 0xFF344451);
+        styleButton(transferToggleButton, getColor(R.color.palette_surface_raised),
+                getColor(R.color.palette_text_secondary), getColor(R.color.palette_border));
         transferToggleButton.setOnClickListener(view -> setTransferExpanded(!transferExpanded));
         transferHeader.addView(transferToggleButton);
         transferCard.addView(transferHeader);
@@ -406,7 +413,7 @@ public final class MainActivity extends Activity {
         transferStatus = new TextView(this);
         transferStatus.setText(R.string.transfer_status_unpaired);
         transferStatus.setTextSize(12);
-        transferStatus.setTextColor(0xFFB7C7D2);
+        transferStatus.setTextColor(getColor(R.color.palette_text_secondary));
         transferStatus.setPadding(dp(4), dp(2), dp(4), dp(4));
         transferCard.addView(transferStatus);
 
@@ -416,12 +423,14 @@ public final class MainActivity extends Activity {
         transferButtons.setGravity(Gravity.CENTER);
         Button refreshTransfers = new Button(this);
         refreshTransfers.setText(R.string.transfer_refresh);
-        styleButton(refreshTransfers, 0xFF17362F, 0xFF70E7BD, 0xFF285B4D);
+        styleButton(refreshTransfers, getColor(R.color.palette_success_surface),
+                getColor(R.color.palette_success), getColor(R.color.palette_border_success));
         refreshTransfers.setOnClickListener(view -> pollTransferActions(true));
         transferButtons.addView(refreshTransfers, new LinearLayout.LayoutParams(0, -2, 1));
         Button revokePairing = new Button(this);
         revokePairing.setText(R.string.transfer_revoke);
-        styleButton(revokePairing, 0xFF392421, 0xFFFFA99B, 0xFF67413B);
+        styleButton(revokePairing, getColor(R.color.palette_danger_surface),
+                getColor(R.color.palette_danger), getColor(R.color.palette_border_danger));
         revokePairing.setOnClickListener(view -> revokeTransferPairing());
         LinearLayout.LayoutParams revokeParams = new LinearLayout.LayoutParams(0, -2, 1);
         revokeParams.leftMargin = dp(8);
@@ -429,7 +438,8 @@ public final class MainActivity extends Activity {
         transferContent.addView(transferButtons);
         Button sendFileToPc = new Button(this);
         sendFileToPc.setText(R.string.transfer_send_file);
-        styleButton(sendFileToPc, 0xFF1D3140, 0xFFB7D7E8, 0xFF304A5C);
+        styleButton(sendFileToPc, getColor(R.color.palette_surface_input),
+                getColor(R.color.palette_text_secondary), getColor(R.color.palette_border));
         sendFileToPc.setOnClickListener(view -> startPhoneUploadPicker(null));
         transferContent.addView(sendFileToPc);
 
@@ -491,7 +501,8 @@ public final class MainActivity extends Activity {
     }
 
     private GradientDrawable surfaceBackground() {
-        return roundedBackground(0xFF13232C, dp(22), 0xFF2D4852);
+        return roundedBackground(getColor(R.color.palette_surface), dp(22),
+                getColor(R.color.palette_border));
     }
 
     private void styleButton(Button button, int background, int foreground, int stroke) {
@@ -677,13 +688,14 @@ public final class MainActivity extends Activity {
                 ? "Hey Çip için cihaz üstünde dinleme açık."
                 : getString(R.string.wake_status_off));
         wakeStatus.setTextSize(13);
-        wakeStatus.setTextColor(0xFFB7C7D2);
+        wakeStatus.setTextColor(getColor(R.color.palette_text_secondary));
         wakeStatus.setPadding(0, dp(4), 0, dp(8));
         wakeStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         wakeIndicator = new TextView(this);
         wakeIndicator.setText("●");
         wakeIndicator.setTextSize(14);
-        wakeIndicator.setTextColor(WakeWordService.isRunning() ? 0xFF43E0B2 : 0xFF607585);
+        wakeIndicator.setTextColor(WakeWordService.isRunning()
+                ? getColor(R.color.palette_success) : getColor(R.color.palette_text_muted));
         wakeIndicator.setGravity(Gravity.CENTER);
         LinearLayout wakeRow = new LinearLayout(this);
         wakeRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -692,9 +704,13 @@ public final class MainActivity extends Activity {
         wakeWordButton = new Button(this);
         wakeWordButton.setText(WakeWordService.isRunning()
                 ? R.string.wake_button_stop : R.string.wake_button_start);
-        styleButton(wakeWordButton, WakeWordService.isRunning() ? 0xFF38251F : 0xFF17362F,
-                WakeWordService.isRunning() ? 0xFFFFB18D : 0xFF70E7BD,
-                WakeWordService.isRunning() ? 0xFF654235 : 0xFF285B4D);
+        styleButton(wakeWordButton, WakeWordService.isRunning()
+                        ? getColor(R.color.palette_warning_surface)
+                        : getColor(R.color.palette_success_surface),
+                WakeWordService.isRunning() ? getColor(R.color.palette_warning)
+                        : getColor(R.color.palette_success),
+                WakeWordService.isRunning() ? getColor(R.color.palette_border_danger)
+                        : getColor(R.color.palette_border_success));
         wakeWordButton.setOnClickListener(view -> toggleWakeWordService());
         wakeWordButton.setContentDescription("Sürekli dinlemeyi aç veya kapat");
         form.addView(wakeRow);
@@ -702,7 +718,7 @@ public final class MainActivity extends Activity {
         TextView wakePrivacyNote = new TextView(this);
         wakePrivacyNote.setText(R.string.wake_privacy_note);
         wakePrivacyNote.setTextSize(12);
-        wakePrivacyNote.setTextColor(0xFF9AADB7);
+        wakePrivacyNote.setTextColor(getColor(R.color.palette_text_muted));
         wakePrivacyNote.setPadding(0, dp(4), 0, dp(12));
         form.addView(wakePrivacyNote);
 
@@ -946,13 +962,14 @@ public final class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(10), dp(8), dp(10), dp(6));
-            card.setBackground(roundedBackground(0xFF17222E, dp(18), 0xFF2A3A49));
+            card.setBackground(roundedBackground(getColor(R.color.palette_surface_raised),
+                    dp(18), getColor(R.color.palette_border)));
             TextView detail = new TextView(this);
             String direction = action.direction.equals("pc_to_phone")
                     ? "Bilgisayardan telefona" : "Telefondan bilgisayara";
             detail.setText(getString(R.string.transfer_action_details, direction, action.filename,
                     formatFileSize(action.size), transferStateLabel(action.state)));
-            detail.setTextColor(0xFFB7C7D2);
+            detail.setTextColor(getColor(R.color.palette_text_secondary));
             detail.setTextSize(13);
             card.addView(detail);
             LinearLayout controls = new LinearLayout(this);
@@ -960,13 +977,15 @@ public final class MainActivity extends Activity {
             if (action.awaitsApproval() && action.direction.equals("pc_to_phone")) {
                 Button download = new Button(this);
                 download.setText(R.string.transfer_action_review);
-                styleButton(download, 0xFF087A69, Color.WHITE, 0x00FFFFFF);
+                styleButton(download, getColor(R.color.palette_primary),
+                        getColor(R.color.palette_text_header), 0x00FFFFFF);
                 download.setOnClickListener(view -> confirmDownloadAction(action));
                 controls.addView(download);
             } else if (action.direction.equals("pc_to_phone") && action.state.equals("ready")) {
                 Button download = new Button(this);
                 download.setText(R.string.transfer_action_download);
-                styleButton(download, 0xFF17362F, 0xFF70E7BD, 0xFF285B4D);
+                styleButton(download, getColor(R.color.palette_success_surface),
+                        getColor(R.color.palette_success), getColor(R.color.palette_border_success));
                 download.setOnClickListener(view -> downloadReadyAction(action));
                 controls.addView(download);
             } else if (action.direction.equals("phone_to_pc")
@@ -974,14 +993,16 @@ public final class MainActivity extends Activity {
                     || action.state.equals("receiving"))) {
                 Button upload = new Button(this);
                 upload.setText(action.awaitsApproval() ? "Dosyayı seç ve onayla" : "Yüklemeyi sürdür");
-                styleButton(upload, 0xFF1D3140, 0xFFB7D7E8, 0xFF304A5C);
+                styleButton(upload, getColor(R.color.palette_surface_input),
+                        getColor(R.color.palette_text_secondary), getColor(R.color.palette_border));
                 upload.setOnClickListener(view -> startPhoneUploadPicker(action));
                 controls.addView(upload);
             }
             if (!action.state.equals("completed") && !action.state.equals("cancelled")) {
                 Button cancel = new Button(this);
                 cancel.setText(R.string.transfer_action_cancel);
-                styleButton(cancel, 0xFF392421, 0xFFFFA99B, 0xFF67413B);
+                styleButton(cancel, getColor(R.color.palette_danger_surface),
+                        getColor(R.color.palette_danger), getColor(R.color.palette_border_danger));
                 cancel.setOnClickListener(view -> confirmCancelTransfer(action));
                 controls.addView(cancel);
             }
@@ -1444,6 +1465,7 @@ public final class MainActivity extends Activity {
     private void updateTransferStatus(String status) {
         if (transferStatus != null) {
             transferStatus.setText(status);
+            transferStatus.setTextColor(getColor(R.color.palette_text_secondary));
             transferStatus.setOnClickListener(null);
         }
     }
@@ -1451,6 +1473,9 @@ public final class MainActivity extends Activity {
     private void showTransferError(Exception error) {
         String message = error.getMessage() == null ? "Aktarım işlemi başarısız oldu." : error.getMessage();
         updateTransferStatus(message);
+        if (transferStatus != null) {
+            transferStatus.setTextColor(getColor(R.color.palette_danger));
+        }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
@@ -1619,15 +1644,18 @@ public final class MainActivity extends Activity {
         }
         boolean active = WakeWordService.isRunning();
         if (wakeIndicator != null) {
-            wakeIndicator.setTextColor(active ? 0xFF43E0B2
+            wakeIndicator.setTextColor(active ? getColor(R.color.palette_success)
                     : status != null && (status.contains("başlat") || status.contains("algılandı"))
-                    ? 0xFFFFC266 : 0xFF607585);
+                    ? getColor(R.color.palette_warning) : getColor(R.color.palette_text_muted));
         }
         if (wakeWordButton != null) {
             wakeWordButton.setText(active ? R.string.wake_button_stop : R.string.wake_button_start);
-            styleButton(wakeWordButton, active ? 0xFF38251F : 0xFF17362F,
-                    active ? 0xFFFFB18D : 0xFF70E7BD,
-                    active ? 0xFF654235 : 0xFF285B4D);
+            styleButton(wakeWordButton,
+                    active ? getColor(R.color.palette_warning_surface)
+                            : getColor(R.color.palette_success_surface),
+                    active ? getColor(R.color.palette_warning) : getColor(R.color.palette_success),
+                    active ? getColor(R.color.palette_border_danger)
+                            : getColor(R.color.palette_border_success));
         }
     }
 
@@ -2321,7 +2349,8 @@ public final class MainActivity extends Activity {
             recording = true;
             recordButton.setText(R.string.record_stop_button);
             recordButton.setContentDescription(getString(R.string.record_stop_content_description));
-            styleButton(recordButton, 0xFF7D3E45, Color.WHITE, 0xFF9B5359);
+            styleButton(recordButton, getColor(R.color.palette_recording),
+                    getColor(R.color.palette_text_header), getColor(R.color.palette_border_danger));
             animateTap(recordButton);
             Toast.makeText(this, "Dinliyorum...", Toast.LENGTH_SHORT).show();
         } catch (Exception error) {
@@ -2338,7 +2367,8 @@ public final class MainActivity extends Activity {
         recording = false;
         recordButton.setText(R.string.record_button);
         recordButton.setContentDescription(getString(R.string.record_content_description));
-        styleButton(recordButton, 0xFF263844, 0xFFD8E8EC, 0xFF3B5661);
+        styleButton(recordButton, getColor(R.color.palette_surface_raised),
+                getColor(R.color.palette_text_primary), getColor(R.color.palette_border));
         try {
             recorder.stop();
             releaseRecorder();
@@ -2501,22 +2531,25 @@ public final class MainActivity extends Activity {
         LinearLayout bubble = new LinearLayout(this);
         bubble.setOrientation(LinearLayout.VERTICAL);
         bubble.setPadding(dp(14), dp(10), dp(14), dp(10));
-        bubble.setBackground(roundedBackground(isError ? 0xFF392421 : isUser ? 0xFF17362F : 0xFF17222E,
-                dp(18), isError ? 0xFF67413B : isUser ? 0xFF285B4D : 0xFF2A3A49));
+        bubble.setBackground(roundedBackground(
+                getColor(isError ? R.color.palette_danger_surface
+                        : isUser ? R.color.palette_primary_soft : R.color.palette_surface_raised),
+                dp(18), getColor(isError ? R.color.palette_border_danger
+                        : isUser ? R.color.palette_header_start : R.color.palette_border)));
         TextView author = new TextView(this);
         author.setText(isUser ? R.string.message_author_user
                 : sender.equals("Çip") ? R.string.message_author_assistant : R.string.message_author_info);
         author.setTextSize(10);
         author.setLetterSpacing(0.08f);
         author.setTypeface(null, android.graphics.Typeface.BOLD);
-        author.setTextColor(isUser ? 0xFF70E7BD
-                : isError ? 0xFFFFA99B
-                : sender.equals("Çip") ? 0xFF8AC9E8 : 0xFFFFB18D);
+        author.setTextColor(getColor(isUser ? R.color.palette_accent
+                : isError ? R.color.palette_danger
+                : sender.equals("Çip") ? R.color.palette_accent : R.color.palette_warning));
         bubble.addView(author);
         TextView body = new TextView(this);
         body.setText(text);
         body.setTextSize(15);
-        body.setTextColor(0xFFE1EAF0);
+        body.setTextColor(getColor(R.color.palette_text_primary));
         body.setLineSpacing(dp(2), 1.0f);
         body.setPadding(0, dp(3), 0, 0);
         bubble.setContentDescription(author.getText() + ": " + text);

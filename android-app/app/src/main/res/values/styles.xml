@@ -1,12 +1,25 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#62E4C6</item>
-        <item name="android:statusBarColor">#09131B</item>
-        <item name="android:navigationBarColor">#09131B</item>
-        <item name="android:windowBackground">#09131B</item>
+        <item name="android:colorAccent">@color/palette_accent</item>
+        <item name="android:colorBackground">@color/palette_surface</item>
+        <item name="android:colorBackgroundFloating">@color/palette_surface</item>
+        <item name="android:textColorPrimary">@color/palette_text_primary</item>
+        <item name="android:textColorSecondary">@color/palette_text_secondary</item>
+        <item name="android:alertDialogTheme">@style/AppAlertDialogTheme</item>
+        <item name="android:statusBarColor">@color/palette_background</item>
+        <item name="android:navigationBarColor">@color/palette_background</item>
+        <item name="android:windowBackground">@color/palette_background</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="AppAlertDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/palette_accent</item>
+        <item name="android:colorBackground">@color/palette_surface</item>
+        <item name="android:colorBackgroundFloating">@color/palette_surface</item>
+        <item name="android:textColorPrimary">@color/palette_text_primary</item>
+        <item name="android:textColorSecondary">@color/palette_text_secondary</item>
     </style>
 </resources>
