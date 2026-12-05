@@ -60,7 +60,7 @@ açık olduğu sürece konuşma bağlamı korunur; bu geçmiş Android ayarları
 sunucu diskine kaydedilmez. “Sohbet hafızasını temizle” isteği istemcideki bu
 geçici geçmişi de siler.
 
-Android'de sürekli dinleme kullanıcı tarafından başlatılmış, mikrofon türünde
+Android'de sürekli dinleme, **Ayarlar** bölümünden kullanıcı tarafından başlatılmış, mikrofon türünde
 ön plan hizmeti olarak sürerken uyandırma sözcüğünden sonraki sohbet komutu
 Activity'nin yeniden açılmasını beklemeden sunucuya gönderilir; Çip yanıtı sesli
 okur ve bildirimde işlem durumunu gösterir. Dosya seçme, arama ve takvim gibi
@@ -179,12 +179,30 @@ uygulamada hata gösterir. Bu sürümde konuşmacı profili/eşleşmesi uygulanm
 uyandırma sözcüğü ses kimliğini doğrulamaz ve hiçbir ses eşleşmesi ses taklidi
 veya kayıtla kandırılmaya karşı güvenlik garantisi olarak kullanılmamalıdır.
 
-Dosyalar Android sistem belge seçicisiyle, kişiler telefon numarası seçicisiyle,
-takvim etkinlikleri takvim uygulamasının kendi onay ekranıyla açılır. Arama
-yalnızca Android arama ekranını, SMS yalnızca hazır mesaj ekranını açar; uygulama
-sessizce arama yapmaz, SMS göndermez veya tüm kişiler/dosyalara arka planda erişmez.
-Yerel komutlar dar bir listeden eşleştirilir; diğer komutlar mevcut sunucu
-uç noktalarına gider.
+Android ayrıca güvenli cihaz eylemleri için sınırlı yerel yönlendirme sunar:
+uygulama açma (WhatsApp, Instagram, Telegram, YouTube, Spotify, Gmail, Chrome,
+Kamera ve Haritalar), tarayıcıda arama, navigasyon, desteklenen müzik
+uygulamalarında arama/açma, Android belge seçici, takvim ekranı, kişi bazlı arama,
+SMS ve konum paylaşımı. Uygulama yalnız istenen eylem için çalışma anında ilgili
+izni ister: kişi çözümleme için kişiler, doğrudan arama için telefon, SMS için SMS,
+konum için kesin konum. İzin reddedilirse eylem yapılmaz; kalıcı ret durumunda
+Android uygulama ayarlarına yönlendirme sunulur. Aynı ada birden fazla kişi
+uyuyorsa seçim istenir; kişi bulunamazsa tahmin edilmez.
+
+Örnek komutlar: “Annemi ara”, “Anneme mesaj gönder: Yarın 18:00'de geliyorum”,
+“Konumumu anneme gönder” veya “Konumumu paylaş”. Açık ve eşleşmesi tekil arama/SMS
+komutları gerekli Android izinleri verildikten sonra doğrudan çalışır; birden fazla
+kişi varsa seçim yapılır. Mesaj içeriği belirtilmemişse SMS taslağı açılır.
+Konum yalnız o anki komut sonrası, foreground'da alınan taze fix ile paylaşılır;
+arka plan/kalıcı konum takibi yapılmaz. Konum hizmeti kapalıysa Android konum
+ayarları açılır ve kullanıcıdan komutu yeniden vermesi istenir. Konum paylaşımı
+hedef kişiye SMS gönderebilir; genel paylaşımda Android paylaşım seçicisi kullanılır.
+SMS gönderim isteği OS'e iletilse de teslimat doğrulanmaz; arama başlatılsa da
+karşı tarafın yanıtladığı iddia edilmez. Kişiler/dosyalar arka planda taranmaz.
+
+Diğer doğal dil istekleri mevcut asistan sunucusuna gider. Asistan araç çağrısı
+yaparsa bağımsız, salt-okunur hesaplama/hava araçları eşzamanlı çalışır; sunucu
+logları model turu ve araç süresini içerir, kullanıcı içeriğini içermez.
 “Saat kaç?” ve “bugün hangi gün?” gibi tanınan saat/tarih soruları, cihazın
 yerel saat dilimi ve dil ayarları kullanılarak internet veya API anahtarı
 gerektirmeden yanıtlanır; yazılı komutlarda ve “Hey Çip” sonrasındaki komutlarda

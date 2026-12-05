@@ -1,5 +1,7 @@
 import json
+import io
 import os
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -79,6 +81,41 @@ class AsistanYetenekTest(unittest.TestCase):
             "tool_use_id": "call-1",
             "content": "12 * 4 = 48",
         }])
+
+    def test_bagimsiz_arac_cagrilari_eszamanli_calistirilir_ve_sira_korunur(self):
+        rendezvous = threading.Barrier(2)
+        messages = SimpleNamespace(create=Mock(side_effect=[
+            SimpleNamespace(
+                stop_reason="tool_use",
+                content=[
+                    SimpleNamespace(type="tool_use", id="weather-1",
+                                    name="hava_durumu", input={"sehir": "Ankara"}),
+                    SimpleNamespace(type="tool_use", id="weather-2",
+                                    name="hava_durumu", input={"sehir": "İzmir"}),
+                ],
+            ),
+            self.text_response("İki şehir için hava durumu."),
+        ]))
+
+        def weather(name, place):
+            rendezvous.wait(timeout=2)
+            return f"{place} hava bilgisi"
+
+        with (
+            patch("voice_server.claude_istemci", return_value=SimpleNamespace(messages=messages)),
+            patch("voice_server.hava_cek", side_effect=lambda place: weather("hava", place)),
+        ):
+            response = voice_server.claude_cevap("Ankara ve İzmir hava durumunu karşılaştır.")
+
+        self.assertEqual(response, "İki şehir için hava durumu.")
+        results = messages.create.call_args_list[1].kwargs["messages"][-1]["content"]
+        self.assertEqual(
+            results,
+            [
+                {"type": "tool_result", "tool_use_id": "weather-1", "content": "Ankara hava bilgisi"},
+                {"type": "tool_result", "tool_use_id": "weather-2", "content": "İzmir hava bilgisi"},
+            ],
+        )
 
     def test_hava_araci_sorulan_yeri_kullanir(self):
         messages = SimpleNamespace(create=Mock(side_effect=[
@@ -237,6 +274,38 @@ class KimlikDogrulamaTest(unittest.TestCase):
 
     def test_istek_boyutu_sinirlidir(self):
         self.assertEqual(voice_server.app.config["MAX_CONTENT_LENGTH"], 25_000_000)
+
+    def test_asiri_uzun_metin_komutu_reddeder(self):
+        with patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}):
+            response = self.client.get(
+                "/komut",
+                query_string={"text": "x" * 20001},
+                headers={"Authorization": "Bearer test-key"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Komut", response.get_data(as_text=True))
+        self.assertIn("uzun", response.get_data(as_text=True))
+
+    def test_ses_saglayici_hatasini_detaylariyle_dondurmez(self):
+        with (
+            patch.dict(os.environ, {"ASISTAN_API_KEY": "test-key"}),
+            patch(
+                "voice_server.groq_transkript",
+                side_effect=RuntimeError("provider-secret-123"),
+            ),
+            patch.object(voice_server.log, "exception") as log_exception,
+        ):
+            response = self.client.post(
+                "/ses?format=json",
+                data={"file": (io.BytesIO(b"x" * 1000), "ses.m4a")},
+                content_type="multipart/form-data",
+                headers={"Authorization": "Bearer test-key"},
+            )
+
+        payload = response.get_json()
+        self.assertEqual(payload["transkript"], "")
+        self.assertNotIn("provider-secret-123", payload["cevap"])
+        log_exception.assert_called_once_with("Groq hatası")
 
 
 class GroqTest(unittest.TestCase):
