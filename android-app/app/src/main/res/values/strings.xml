@@ -42,4 +42,51 @@
     <string name="message_author_user">SEN</string>
     <string name="message_author_assistant">ÇİP</string>
     <string name="message_author_info">BİLGİ</string>
+    <string name="attachment_menu_title">Ekle veya işlem başlat</string>
+    <string name="attachment_menu_subtitle">İçerik veya yardımcı eylem seç</string>
+    <string-array name="attachment_actions">
+        <item>Resim seç</item>
+        <item>Dosya seç</item>
+        <item>Dosya aktarımı</item>
+        <item>Kişi ara</item>
+        <item>Mesaj taslağı</item>
+        <item>Yol tarifi</item>
+        <item>Web\'de ara</item>
+        <item>Müzik</item>
+        <item>Uygulama aç</item>
+        <item>Takvim etkinliği</item>
+    </string-array>
+    <string name="attachment_image_picker">Resim seçici</string>
+    <string name="attachment_document_picker">Belge seçici</string>
+    <string name="attachment_picker_unavailable">%1$s açılamadı.</string>
+    <string name="settings_eyebrow">ÇİP  /  KİŞİSEL ALAN</string>
+    <string name="settings_subtitle">Bağlantın ve gizlilik kontrollerin</string>
+    <string name="settings_close_content_description">Ayarları kapat</string>
+    <string name="settings_privacy_eyebrow">01  /  GİZLİLİK</string>
+    <string name="settings_privacy_title">Sürekli dinleme</string>
+    <string name="settings_privacy_description">Hey Çip yalnızca sen başlattığında, bu cihazda dinler.</string>
+    <string name="settings_wake_active">Hey Çip için cihaz üstünde dinleme açık.</string>
+    <string name="settings_wake_toggle_content_description">Sürekli dinlemeyi aç veya kapat</string>
+    <string name="settings_connection_eyebrow">02  /  BAĞLANTI</string>
+    <string name="settings_connection_title">Çip sunucusu</string>
+    <string name="settings_connection_description">Güvenli bağlantı adresini ve cihaz anahtarını yönet.</string>
+    <string name="settings_server_url_hint">Sunucu adresi (https://...)</string>
+    <string name="settings_server_url_content_description">Çip sunucu adresi</string>
+    <string name="settings_server_url_label">SUNUCU ADRESİ</string>
+    <string name="settings_api_key_hint">ASISTAN_API_KEY</string>
+    <string name="settings_api_key_content_description">Cihaz API anahtarı</string>
+    <string name="settings_api_key_label">CİHAZ API ANAHTARI</string>
+    <string name="settings_security_note">Anahtar bu cihazda şifreli saklanır ve sunucuya yalnızca güvenli bağlantıyla gönderilir.</string>
+    <string name="settings_delete_key">Anahtarı sil</string>
+    <string name="settings_save">Kaydet</string>
+    <string name="settings_invalid_server_url">https:// ile başlayan geçerli bir adres gir.</string>
+    <string name="settings_api_key_required">Sunucu API anahtarını gir.</string>
+    <string name="settings_saved">Ayarlar kaydedildi.</string>
+    <string name="settings_save_key_failed">Anahtar güvenli kaydedilemedi: %1$s</string>
+    <string name="settings_delete_key_title">API anahtarı silinsin mi?</string>
+    <string name="settings_delete_key_message">Çip sunucusuna bağlanmak için daha sonra yeni bir anahtar girmen gerekir.</string>
+    <string name="settings_delete_key_confirm">Anahtarı sil</string>
+    <string name="settings_cancel">Vazgeç</string>
+    <string name="settings_key_deleted">API anahtarı cihazdan silindi.</string>
+    <string name="settings_key_delete_failed">Anahtar silinemedi: %1$s</string>
 </resources>

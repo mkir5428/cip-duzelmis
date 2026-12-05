@@ -5,7 +5,7 @@
     <color name="palette_surface_raised">#291C29</color>
     <color name="palette_surface_input">#30212C</color>
     <color name="palette_border">#9B747B</color>
-    <color name="palette_border_subtle">#5A3A4C</color>
+    <color name="palette_border_subtle">#A1828B</color>
     <color name="palette_border_warm">#FFE4CE</color>
     <color name="palette_border_success">#F5DBC5</color>
     <color name="palette_border_warning">#FFD6A0</color>

@@ -1,4 +1,3 @@
 <resources>
     <color name="cip_icon_background">@color/palette_background</color>
-    <item name="ic_cip_launcher" type="mipmap">@drawable/ic_cip_legacy</item>
 </resources>

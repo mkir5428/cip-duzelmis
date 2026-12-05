@@ -527,18 +527,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showAttachmentMenu() {
-        String[] actions = {
-                "Resim seç",
-                "Dosya seç",
-                "Dosya aktarımı",
-                "Kişi ara",
-                "Mesaj taslağı",
-                "Yol tarifi",
-                "Web'de ara",
-                "Müzik",
-                "Uygulama aç",
-                "Takvim etkinliği"
-        };
+        String[] actions = getResources().getStringArray(R.array.attachment_actions);
         String[] glyphs = {"▧", "▣", "↔", "◉", "✉", "⌖", "⌕", "♫", "◇", "▦"};
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
@@ -557,13 +546,13 @@ public final class MainActivity extends Activity {
         sheet.addView(handle, handleParams);
 
         TextView title = new TextView(this);
-        title.setText("Ekle veya işlem başlat");
+        title.setText(R.string.attachment_menu_title);
         title.setTextSize(20);
         title.setTextColor(getColor(R.color.palette_text_primary));
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         sheet.addView(title);
         TextView subtitle = new TextView(this);
-        subtitle.setText("İçerik veya yardımcı eylem seç");
+        subtitle.setText(R.string.attachment_menu_subtitle);
         subtitle.setTextSize(13);
         subtitle.setTextColor(getColor(R.color.palette_text_secondary));
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
@@ -615,7 +604,7 @@ public final class MainActivity extends Activity {
         }
 
         TextView disclosure = new TextView(this);
-        disclosure.setText("Resim ve dosyalar yalnızca seçilir; bu sürüm içeriklerini asistan sohbetine yüklemez. Dış işlemler ayrıca onay ister.");
+        disclosure.setText(R.string.capability_note);
         disclosure.setTextSize(12);
         disclosure.setTextColor(getColor(R.color.palette_text_muted));
         disclosure.setPadding(dp(12), dp(10), dp(12), dp(10));
@@ -682,17 +671,17 @@ public final class MainActivity extends Activity {
         openAssistantAttachmentPicker(
                 "image/*",
                 new String[]{"image/jpeg", "image/png"},
-                "Resim seçici");
+                R.string.attachment_image_picker);
     }
 
     private void openDocumentPicker() {
         openAssistantAttachmentPicker(
                 "*/*",
                 new String[]{"application/pdf", "text/plain"},
-                "Belge seçici");
+                R.string.attachment_document_picker);
     }
 
-    private void openAssistantAttachmentPicker(String type, String[] mimeTypes, String pickerName) {
+    private void openAssistantAttachmentPicker(String type, String[] mimeTypes, int pickerNameResource) {
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         picker.addCategory(Intent.CATEGORY_OPENABLE);
         picker.setType(type);
@@ -701,7 +690,8 @@ public final class MainActivity extends Activity {
         try {
             startActivityForResult(picker, REQUEST_OPEN_FILE);
         } catch (Exception error) {
-            Toast.makeText(this, pickerName + " açılamadı.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.attachment_picker_unavailable,
+                    getString(pickerNameResource)), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -808,20 +798,20 @@ public final class MainActivity extends Activity {
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.VERTICAL);
         TextView eyebrow = new TextView(this);
-        eyebrow.setText("ÇİP  /  KİŞİSEL ALAN");
+        eyebrow.setText(R.string.settings_eyebrow);
         eyebrow.setTextSize(10);
         eyebrow.setLetterSpacing(0.16f);
         eyebrow.setTextColor(getColor(R.color.palette_accent));
         eyebrow.setTypeface(null, android.graphics.Typeface.BOLD);
         heading.addView(eyebrow);
         TextView settingsTitle = new TextView(this);
-        settingsTitle.setText("Ayarlar");
+        settingsTitle.setText(R.string.settings_button);
         settingsTitle.setTextSize(28);
         settingsTitle.setTextColor(getColor(R.color.palette_text_header));
         settingsTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         heading.addView(settingsTitle);
         TextView settingsSubtitle = new TextView(this);
-        settingsSubtitle.setText("Bağlantın ve gizlilik kontrollerin");
+        settingsSubtitle.setText(R.string.settings_subtitle);
         settingsSubtitle.setTextSize(13);
         settingsSubtitle.setTextColor(getColor(R.color.palette_text_secondary));
         heading.addView(settingsSubtitle);
@@ -830,7 +820,7 @@ public final class MainActivity extends Activity {
         Button closeButton = new Button(this);
         closeButton.setText("×");
         closeButton.setTextSize(25);
-        closeButton.setContentDescription("Ayarları kapat");
+        closeButton.setContentDescription(getString(R.string.settings_close_content_description));
         styleButton(closeButton, getColor(R.color.palette_primary_soft),
                 getColor(R.color.palette_text_header), getColor(R.color.palette_border_warm));
         LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(48), dp(48));
@@ -847,11 +837,12 @@ public final class MainActivity extends Activity {
         settingsRoot.addView(settingsScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout listeningCard = settingsCard();
-        addSettingsSectionHeading(listeningCard, "01  /  GİZLİLİK", "Sürekli dinleme",
-                "Hey Çip yalnızca sen başlattığında, bu cihazda dinler.");
+        addSettingsSectionHeading(listeningCard, getString(R.string.settings_privacy_eyebrow),
+                getString(R.string.settings_privacy_title),
+                getString(R.string.settings_privacy_description));
         wakeStatus = new TextView(this);
         wakeStatus.setText(WakeWordService.isRunning()
-                ? "Hey Çip için cihaz üstünde dinleme açık."
+                ? getString(R.string.settings_wake_active)
                 : getString(R.string.wake_status_off));
         wakeStatus.setTextSize(13);
         wakeStatus.setTextColor(getColor(R.color.palette_text_secondary));
@@ -883,7 +874,7 @@ public final class MainActivity extends Activity {
                 WakeWordService.isRunning() ? getColor(R.color.palette_border_warning)
                         : getColor(R.color.palette_border_success));
         wakeWordButton.setOnClickListener(view -> toggleWakeWordService());
-        wakeWordButton.setContentDescription("Sürekli dinlemeyi aç veya kapat");
+        wakeWordButton.setContentDescription(getString(R.string.settings_wake_toggle_content_description));
         LinearLayout.LayoutParams wakeButtonParams = new LinearLayout.LayoutParams(-1, -2);
         wakeButtonParams.topMargin = dp(10);
         listeningCard.addView(wakeWordButton, wakeButtonParams);
@@ -896,22 +887,23 @@ public final class MainActivity extends Activity {
         form.addView(listeningCard);
 
         LinearLayout connectionCard = settingsCard();
-        addSettingsSectionHeading(connectionCard, "02  /  BAĞLANTI", "Çip sunucusu",
-                "Güvenli bağlantı adresini ve cihaz anahtarını yönet.");
+        addSettingsSectionHeading(connectionCard, getString(R.string.settings_connection_eyebrow),
+                getString(R.string.settings_connection_title),
+                getString(R.string.settings_connection_description));
         EditText urlInput = new EditText(this);
         urlInput.setSingleLine(true);
-        urlInput.setHint("Sunucu adresi (https://...)");
-        urlInput.setContentDescription("Çip sunucu adresi");
+        urlInput.setHint(R.string.settings_server_url_hint);
+        urlInput.setContentDescription(getString(R.string.settings_server_url_content_description));
         urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setText(preferences.getString(KEY_SERVER_URL, ""));
         styleSettingsInput(urlInput);
-        addSettingsFieldLabel(connectionCard, "SUNUCU ADRESİ");
+        addSettingsFieldLabel(connectionCard, getString(R.string.settings_server_url_label));
         connectionCard.addView(urlInput);
 
         EditText keyInput = new EditText(this);
         keyInput.setSingleLine(true);
-        keyInput.setHint("ASISTAN_API_KEY");
-        keyInput.setContentDescription("Cihaz API anahtarı");
+        keyInput.setHint(R.string.settings_api_key_hint);
+        keyInput.setContentDescription(getString(R.string.settings_api_key_content_description));
         keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         styleSettingsInput(keyInput);
         String currentApiKey;
@@ -924,10 +916,10 @@ public final class MainActivity extends Activity {
         keyInput.setText(currentApiKey);
         LinearLayout.LayoutParams keyParams = new LinearLayout.LayoutParams(-1, -2);
         keyParams.topMargin = dp(12);
-        connectionCard.addView(fieldLabel("CİHAZ API ANAHTARI"));
+        connectionCard.addView(fieldLabel(getString(R.string.settings_api_key_label)));
         connectionCard.addView(keyInput, keyParams);
         TextView securityNote = new TextView(this);
-        securityNote.setText("Anahtar bu cihazda şifreli saklanır ve sunucuya yalnızca güvenli bağlantıyla gönderilir.");
+        securityNote.setText(R.string.settings_security_note);
         securityNote.setTextSize(12);
         securityNote.setTextColor(getColor(R.color.palette_text_muted));
         securityNote.setPadding(dp(2), dp(12), dp(2), 0);
@@ -944,12 +936,12 @@ public final class MainActivity extends Activity {
         footerRule.setBackgroundColor(getColor(R.color.palette_border_subtle));
         settingsRoot.addView(footerRule, new LinearLayout.LayoutParams(-1, dp(1)));
         Button deleteKeyButton = new Button(this);
-        deleteKeyButton.setText("Anahtarı sil");
+        deleteKeyButton.setText(R.string.settings_delete_key);
         styleButton(deleteKeyButton, getColor(R.color.palette_danger_surface),
                 getColor(R.color.palette_danger), getColor(R.color.palette_border_danger));
         footer.addView(deleteKeyButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button saveButton = new Button(this);
-        saveButton.setText("Kaydet");
+        saveButton.setText(R.string.settings_save);
         styleButton(saveButton, getColor(R.color.palette_primary),
                 getColor(R.color.palette_text_header), 0x00FFFFFF);
         LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(0, -2, 1);
@@ -967,12 +959,12 @@ public final class MainActivity extends Activity {
             String apiKey = keyInput.getText().toString().trim();
             Uri uri = Uri.parse(serverUrl);
             if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-                urlInput.setError("https:// ile başlayan geçerli bir adres gir.");
+                urlInput.setError(getString(R.string.settings_invalid_server_url));
                 return;
             }
             try {
                 if (apiKey.isEmpty() && readApiKey().isEmpty()) {
-                    keyInput.setError("Sunucu API anahtarını gir.");
+                    keyInput.setError(getString(R.string.settings_api_key_required));
                     return;
                 }
             } catch (IllegalStateException error) {
@@ -985,24 +977,26 @@ public final class MainActivity extends Activity {
                 }
                 preferences.edit().putString(KEY_SERVER_URL, trimTrailingSlash(serverUrl)).apply();
                 dialog.dismiss();
-                Toast.makeText(this, "Ayarlar kaydedildi.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show();
             } catch (Exception error) {
-                Toast.makeText(this, "Anahtar güvenli kaydedilemedi: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.settings_save_key_failed, error.getMessage()),
+                        Toast.LENGTH_LONG).show();
             }
         });
         deleteKeyButton.setOnClickListener(view -> new AlertDialog.Builder(this)
-                .setTitle("API anahtarı silinsin mi?")
-                .setMessage("Çip sunucusuna bağlanmak için daha sonra yeni bir anahtar girmen gerekir.")
-                .setPositiveButton("Anahtarı sil", (confirmDialog, which) -> {
+                .setTitle(R.string.settings_delete_key_title)
+                .setMessage(R.string.settings_delete_key_message)
+                .setPositiveButton(R.string.settings_delete_key_confirm, (confirmDialog, which) -> {
                 try {
                     clearApiKey();
                     keyInput.setText("");
-                    Toast.makeText(this, "API anahtarı cihazdan silindi.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.settings_key_deleted, Toast.LENGTH_SHORT).show();
                 } catch (Exception error) {
-                    Toast.makeText(this, "Anahtar silinemedi: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.settings_key_delete_failed, error.getMessage()),
+                            Toast.LENGTH_LONG).show();
                 }
                 })
-                .setNegativeButton("Vazgeç", null)
+                .setNegativeButton(R.string.settings_cancel, null)
                 .show());
         dialog.show();
         if (dialog.getWindow() != null) {
