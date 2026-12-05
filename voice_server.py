@@ -22,6 +22,7 @@ eksik servis istek anında anlaşılır Türkçe mesaj döner.
 import asyncio
 import base64
 import binascii
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import hmac
 import io
@@ -221,6 +222,7 @@ ASISTAN_ARACLARI = [
 ASISTAN_ARAC_CAGRI_SINIRI = 2
 ASISTAN_ARAC_TUR_SINIRI = 2
 ASISTAN_MAX_YANIT_TOKEN = 4096
+ASISTAN_ARAC_ISCILERI = ThreadPoolExecutor(max_workers=ASISTAN_ARAC_CAGRI_SINIRI)
 
 
 def simdi_metni() -> str:
@@ -236,12 +238,18 @@ def claude_cevap(metin: str, gecmis: list = None, profil: str = "") -> str:
     mesajlar = list(gecmis or [])
     mesajlar.append({"role": "user", "content": metin})
     for tur in range(ASISTAN_ARAC_TUR_SINIRI + 1):
+        baslangic = time.perf_counter()
         yanit = claude_istemci().messages.create(
             model=os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5"),
             max_tokens=ASISTAN_MAX_YANIT_TOKEN,
             system=sistem,
             tools=ASISTAN_ARACLARI,
             messages=mesajlar,
+        )
+        log.info(
+            "Assistant provider response completed (round=%d, duration_ms=%d)",
+            tur + 1,
+            round((time.perf_counter() - baslangic) * 1000),
         )
         if getattr(yanit, "stop_reason", None) != "tool_use":
             return _asistan_metin_yaniti(yanit)
@@ -283,15 +291,28 @@ def claude_cevap(metin: str, gecmis: list = None, profil: str = "") -> str:
                 return "İstediğin bilgiyi şu anda tamamlayamadım; tekrar deneyebilir misin?"
 
         mesajlar.append({"role": "assistant", "content": assistant_content})
+        def calistir_arac(block):
+            arac_baslangic = time.perf_counter()
+            result = _asistan_aracini_calistir(block.name, block.input)
+            log.info(
+                "Assistant tool completed (tool=%s, duration_ms=%d)",
+                block.name,
+                round((time.perf_counter() - arac_baslangic) * 1000),
+            )
+            return result
+
         mesajlar.append({
             "role": "user",
             "content": [
                 {
                     "type": "tool_result",
                     "tool_use_id": block.id,
-                    "content": _asistan_aracini_calistir(block.name, block.input),
+                    "content": result,
                 }
-                for block in tool_blocks
+                for block, result in zip(
+                    tool_blocks,
+                    ASISTAN_ARAC_ISCILERI.map(calistir_arac, tool_blocks),
+                )
             ],
         })
 
