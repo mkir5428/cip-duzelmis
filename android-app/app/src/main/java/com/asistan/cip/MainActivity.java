@@ -20,8 +20,14 @@ import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.provider.Settings;
+import android.telephony.SmsManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
@@ -61,6 +67,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -82,7 +89,12 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_NATIVE_ACTIVITY = 54;
     private static final int REQUEST_TRANSFER_SAVE = 55;
     private static final int REQUEST_TRANSFER_UPLOAD = 56;
+    private static final int REQUEST_DEVICE_CONTACTS = 57;
+    private static final int REQUEST_DEVICE_CALL = 58;
+    private static final int REQUEST_DEVICE_SMS = 59;
+    private static final int REQUEST_DEVICE_LOCATION = 60;
     private static final long TRANSFER_POLL_INTERVAL_MS = 5000L;
+    private static final long LOCATION_FIX_TIMEOUT_MS = 20000L;
     private static final String PREFERENCES = "cip_settings";
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_SESSION = "session_id";
@@ -122,11 +134,18 @@ public final class MainActivity extends Activity {
     private final WindowsActionApproval transferApproval = new AndroidBiometricApproval();
     private final Handler transferHandler = new Handler(Looper.getMainLooper());
     private final Handler assistantStatusHandler = new Handler(Looper.getMainLooper());
+    private final Handler locationHandler = new Handler(Looper.getMainLooper());
     private int assistantThinkingDots;
     private TransferAction transferActionAwaitingSave;
     private File transferDownloadFile;
     private TransferAction transferActionAwaitingUpload;
     private File transferUploadFile;
+    private DeviceCommandRouter.Result pendingDeviceAction;
+    private LocationManager locationManager;
+    private LocationListener locationListener;
+    private CancellationSignal locationCancellation;
+    private Runnable locationTimeout;
+    private boolean locationRequestActive;
 
     private final Runnable transferPollRunnable = new Runnable() {
         @Override
@@ -1636,10 +1655,321 @@ public final class MainActivity extends Activity {
         if (result != null) {
             renderMessage("Sen", command);
             pauseWakeWordService();
-            launchDeviceAction(result.action, result.phoneNumber, result.payload);
+            executeDeviceAction(result);
             return;
         }
         sendText(command);
+    }
+
+    private void executeDeviceAction(DeviceCommandRouter.Result action) {
+        switch (action.action) {
+            case CALL_CONTACT:
+            case SMS_CONTACT:
+            case SEND_LOCATION_TO_CONTACT:
+                if (action.phoneNumber != null) {
+                    if (action.action == DeviceCommandRouter.Action.SEND_LOCATION_TO_CONTACT) {
+                        beginLocationShare(action);
+                    } else if (action.action == DeviceCommandRouter.Action.CALL_CONTACT) {
+                        launchDeviceAction(DeviceCommandRouter.Action.DIAL_NUMBER, action.phoneNumber, null);
+                    } else {
+                        launchDeviceAction(DeviceCommandRouter.Action.COMPOSE_SMS,
+                                action.phoneNumber, action.payload);
+                    }
+                    return;
+                }
+                if (!hasPermission(Manifest.permission.READ_CONTACTS)) {
+                    requestDevicePermission(action, REQUEST_DEVICE_CONTACTS,
+                            new String[]{Manifest.permission.READ_CONTACTS}, "Kişilere erişim");
+                    return;
+                }
+                resolveAndExecuteContactAction(action);
+                return;
+            case SHARE_LOCATION:
+                beginLocationShare(action);
+                return;
+            default:
+                launchDeviceAction(action.action, action.phoneNumber, action.payload);
+        }
+    }
+
+    private void resolveAndExecuteContactAction(DeviceCommandRouter.Result action) {
+        List<ContactPhone> matches;
+        try {
+            matches = findContactPhones(action.recipient);
+        } catch (Exception error) {
+            Log.e("Cip", "Unable to search the requested contact.", error);
+            addMessage("Hata", "Kişi aranamadı. Kişiler iznini ve kişi adını kontrol et.");
+            resumeWakeWordServiceIfActive();
+            return;
+        }
+        if (matches.isEmpty()) {
+            addMessage("Hata", "Bu adla telefon numarası bulamadım. Kişinin kayıtlı adını söyleyebilir misin?");
+            resumeWakeWordServiceIfActive();
+        } else if (matches.size() == 1) {
+            executeContactAction(action, matches.get(0));
+        } else {
+            String[] options = new String[matches.size()];
+            for (int i = 0; i < matches.size(); i++) {
+                ContactPhone contact = matches.get(i);
+                options[i] = contact.name + " — " + contact.number;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Hangi kişiyi kullanayım?")
+                    .setItems(options, (dialog, index) -> executeContactAction(action, matches.get(index)))
+                    .setNegativeButton("İptal", (dialog, which) -> {
+                        addMessage("Çip", "İşlem iptal edildi; arama veya mesaj yapılmadı.");
+                        resumeWakeWordServiceIfActive();
+                    })
+                    .show();
+        }
+    }
+
+    private List<ContactPhone> findContactPhones(String requestedName) {
+        LinkedHashMap<String, ContactPhone> contacts = new LinkedHashMap<>();
+        for (String query : DeviceActionExecutor.contactSearchNames(requestedName)) {
+            Uri lookup = Uri.withAppendedPath(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, query);
+            try (Cursor cursor = getContentResolver().query(
+                    lookup,
+                    new String[]{
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER
+                    },
+                    null,
+                    null,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC")) {
+                if (cursor != null) {
+                    while (cursor.moveToNext() && contacts.size() < 20) {
+                        String name = cursor.getString(0);
+                        String number = cursor.getString(1);
+                        if (name == null || number == null || number.trim().isEmpty()
+                                || !DeviceActionExecutor.matchesContact(requestedName, name)) {
+                            continue;
+                        }
+                        contacts.putIfAbsent(number, new ContactPhone(name, number));
+                    }
+                }
+            }
+            if (contacts.size() >= 20) {
+                break;
+            }
+        }
+        return new ArrayList<>(contacts.values());
+    }
+
+    private void executeContactAction(DeviceCommandRouter.Result action, ContactPhone contact) {
+        DeviceCommandRouter.Result resolved = new DeviceCommandRouter.Result(
+                action.action, contact.number, action.recipient, action.payload);
+        executeDeviceAction(resolved);
+    }
+
+    private boolean hasPermission(String permission) {
+        return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestDevicePermission(DeviceCommandRouter.Result action, int requestCode,
+                                         String[] permissions, String permissionLabel) {
+        for (String permission : permissions) {
+            String askedKey = "permission_asked_" + permission;
+            boolean previouslyAsked = preferences.getBoolean(askedKey, false);
+            if (previouslyAsked && !shouldShowRequestPermissionRationale(permission)) {
+                pendingDeviceAction = null;
+                addMessage("Hata", permissionLabel
+                        + " izni kapalı. İşlem yapılmadı; izni Android uygulama ayarlarından açabilirsin.");
+                showAppPermissionSettings(permissionLabel);
+                resumeWakeWordServiceIfActive();
+                return;
+            }
+        }
+        pendingDeviceAction = action;
+        for (String permission : permissions) {
+            preferences.edit().putBoolean("permission_asked_" + permission, true).apply();
+        }
+        addMessage("Çip", "Android " + permissionLabel
+                + " izni istendi. İzin verilmeden işlem yapılmayacak.");
+        requestPermissions(permissions, requestCode);
+    }
+
+    private void showAppPermissionSettings(String permissionLabel) {
+        new AlertDialog.Builder(this)
+                .setTitle("İzin gerekli")
+                .setMessage(permissionLabel + " izni uygulama ayarlarından açılabilir.")
+                .setPositiveButton("Ayarları aç", (dialog, which) -> {
+                    Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivityForResult(settings, REQUEST_NATIVE_ACTIVITY);
+                })
+                .setNegativeButton("Kapat", null)
+                .show();
+    }
+
+    private static final class ContactPhone {
+        final String name;
+        final String number;
+
+        ContactPhone(String name, String number) {
+            this.name = name;
+            this.number = number;
+        }
+    }
+
+    private void sendDirectSms(String phoneNumber, String message) {
+        if (!hasPermission(Manifest.permission.SEND_SMS)) {
+            DeviceCommandRouter.Result pending = new DeviceCommandRouter.Result(
+                    DeviceCommandRouter.Action.COMPOSE_SMS, phoneNumber, null, message);
+            requestDevicePermission(pending, REQUEST_DEVICE_SMS,
+                    new String[]{Manifest.permission.SEND_SMS}, "SMS gönderimi");
+            return;
+        }
+        SmsManager smsManager = SmsManager.getDefault();
+        ArrayList<String> parts = smsManager.divideMessage(message);
+        if (parts.size() > 1) {
+            smsManager.sendMultipartTextMessage(phoneNumber, null, parts, null, null);
+        } else {
+            smsManager.sendTextMessage(phoneNumber, null, message, null, null);
+        }
+        addMessage("Çip", "SMS gönderim isteği telefona iletildi; mesajın teslim edildiğini doğrulayamıyorum.");
+        resumeWakeWordServiceIfActive();
+    }
+
+    private void beginLocationShare(DeviceCommandRouter.Result action) {
+        if (action.action == DeviceCommandRouter.Action.SEND_LOCATION_TO_CONTACT
+                && action.phoneNumber == null) {
+            if (!hasPermission(Manifest.permission.READ_CONTACTS)) {
+                requestDevicePermission(action, REQUEST_DEVICE_CONTACTS,
+                        new String[]{Manifest.permission.READ_CONTACTS}, "Kişilere erişim");
+                return;
+            }
+            resolveAndExecuteContactAction(action);
+            return;
+        }
+        if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            requestDevicePermission(action, REQUEST_DEVICE_LOCATION,
+                    new String[]{
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                    }, "konum paylaşımı");
+            return;
+        }
+        if (action.action == DeviceCommandRouter.Action.SEND_LOCATION_TO_CONTACT
+                && !hasPermission(Manifest.permission.SEND_SMS)) {
+            requestDevicePermission(action, REQUEST_DEVICE_SMS,
+                    new String[]{Manifest.permission.SEND_SMS}, "konum bağlantısını SMS ile gönderme");
+            return;
+        }
+
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (locationManager == null) {
+            addMessage("Hata", "Bu cihazda konum hizmeti kullanılamıyor.");
+            resumeWakeWordServiceIfActive();
+            return;
+        }
+        String provider;
+        try {
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                provider = LocationManager.GPS_PROVIDER;
+            } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                provider = LocationManager.NETWORK_PROVIDER;
+            } else {
+                addMessage("Çip", "Konum hizmeti kapalı. Android'in konum ayarlarını açıyorum; açtıktan sonra komutu yeniden ver.");
+                try {
+                    startActivityForResult(
+                            new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), REQUEST_NATIVE_ACTIVITY);
+                } catch (Exception error) {
+                    Log.e("Cip", "Unable to open Android location settings.", error);
+                    addMessage("Hata", "Android konum ayarları açılamadı; konum paylaşılmadı.");
+                    resumeWakeWordServiceIfActive();
+                }
+                return;
+            }
+        } catch (SecurityException error) {
+            addMessage("Hata", "Konum izni kullanılamıyor; konum paylaşılmadı.");
+            resumeWakeWordServiceIfActive();
+            return;
+        }
+
+        addMessage("Çip", "Yalnız bu istek için güncel konum alınıyor...");
+        locationTimeout = () -> finishLocationShare(action, null);
+        locationRequestActive = true;
+        locationHandler.postDelayed(locationTimeout, LOCATION_FIX_TIMEOUT_MS);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                locationCancellation = new CancellationSignal();
+                locationManager.getCurrentLocation(provider, locationCancellation, getMainExecutor(),
+                        location -> finishLocationShare(action, location));
+            } else {
+                locationListener = new LocationListener() {
+                    @Override
+                    public void onLocationChanged(Location location) {
+                        finishLocationShare(action, location);
+                    }
+                };
+                locationManager.requestLocationUpdates(provider, 0, 0, locationListener, Looper.getMainLooper());
+            }
+        } catch (SecurityException error) {
+            finishLocationShare(action, null);
+            addMessage("Hata", "Android konum iznini vermedi; konum paylaşılmadı.");
+        } catch (IllegalArgumentException error) {
+            Log.e("Cip", "The location provider rejected the one-shot request.", error);
+            finishLocationShare(action, null);
+        }
+    }
+
+    private void finishLocationShare(DeviceCommandRouter.Result action, Location location) {
+        if (!locationRequestActive || isFinishing() || isDestroyed()) {
+            return;
+        }
+        locationRequestActive = false;
+        cancelLocationRequest();
+        if (location == null) {
+            addMessage("Hata", "Güncel konum alınamadı; hiçbir konum paylaşılmadı. Konum hizmetini kontrol edip yeniden dene.");
+            resumeWakeWordServiceIfActive();
+            return;
+        }
+        String link = DeviceActionExecutor.mapsLink(location.getLatitude(), location.getLongitude());
+        if (action.action == DeviceCommandRouter.Action.SEND_LOCATION_TO_CONTACT) {
+            String message = "Konumum: " + link;
+            confirmDeviceAction(
+                    "Konum SMS'i gönderilsin mi?",
+                    "Alıcı: " + action.phoneNumber + "\nKonum bağlantısı: " + link
+                            + "\nOnaylarsan bu SMS gönderim isteği telefona iletilecek; teslimat doğrulanamaz.",
+                    "Gönder",
+                    DeviceCommandRouter.Action.SEND_LOCATION_TO_CONTACT,
+                    () -> sendDirectSms(action.phoneNumber, message));
+            return;
+        }
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(Intent.EXTRA_TEXT, "Konumum: " + link);
+        try {
+            startActivityForResult(Intent.createChooser(share, "Konumumu paylaş"),
+                    REQUEST_NATIVE_ACTIVITY);
+            addMessage("Çip", "Güncel konum bağlantısı paylaşım ekranına açıldı; henüz gönderilmedi.");
+        } catch (Exception error) {
+            Log.e("Cip", "Unable to open the location sharing sheet.", error);
+            addMessage("Hata", "Konum paylaşım ekranı açılamadı.");
+            resumeWakeWordServiceIfActive();
+        }
+    }
+
+    private void cancelLocationRequest() {
+        locationRequestActive = false;
+        if (locationTimeout != null) {
+            locationHandler.removeCallbacks(locationTimeout);
+            locationTimeout = null;
+        }
+        if (locationManager != null && locationListener != null) {
+            try {
+                locationManager.removeUpdates(locationListener);
+            } catch (SecurityException error) {
+                Log.w("Cip", "Location permission changed while ending a one-shot request.", error);
+            }
+            locationListener = null;
+        }
+        if (locationCancellation != null) {
+            locationCancellation.cancel();
+            locationCancellation = null;
+        }
     }
 
     private void launchDeviceAction(DeviceCommandRouter.Action action, String phoneNumber, String payload) {
@@ -1683,24 +2013,53 @@ public final class MainActivity extends Activity {
                             ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQUEST_PICK_SMS);
                     break;
                 case DIAL_NUMBER:
-                    confirmExternalAction(
-                            "Arama ekranını aç?",
-                            "Numara: " + phoneNumber + "\nArama otomatik yapılmaz. İşlem telefon uygulamasına aktarılır; aramanın gerçekleştiği bu uygulamadan doğrulanamaz.",
-                            () -> startActivityForResult(new Intent(Intent.ACTION_DIAL,
-                                    Uri.fromParts("tel", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY));
+                    if (!hasPermission(Manifest.permission.CALL_PHONE)) {
+                        DeviceCommandRouter.Result pending = new DeviceCommandRouter.Result(
+                                action, phoneNumber, null, payload);
+                        requestDevicePermission(pending, REQUEST_DEVICE_CALL,
+                                new String[]{Manifest.permission.CALL_PHONE}, "telefon araması");
+                        return;
+                    }
+                    confirmDeviceAction(
+                            "Arama başlatılsın mı?",
+                            "Numara: " + phoneNumber
+                                    + "\nOnaylarsan telefon araması başlatılacak. Görüşmenin bağlandığı doğrulanamaz.",
+                            "Ara",
+                            DeviceCommandRouter.Action.DIAL_NUMBER,
+                            () -> {
+                                startActivityForResult(new Intent(Intent.ACTION_CALL,
+                                        Uri.fromParts("tel", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY);
+                                addMessage("Çip", "Arama isteği telefona iletildi; görüşmenin bağlandığını doğrulayamıyorum.");
+                            });
                     break;
                 case COMPOSE_SMS:
-                    confirmExternalAction(
-                            "Mesaj taslağı oluştur?",
-                            "Alıcı: " + phoneNumber + "\nMesaj metni otomatik gönderilmez. Taslak dış SMS uygulamasına aktarılır; gönderim sonucu doğrulanamaz.",
-                            () -> {
-                                Intent sms = new Intent(Intent.ACTION_SENDTO,
-                                        Uri.fromParts("smsto", phoneNumber, null));
-                                if (payload != null && !payload.isEmpty()) {
-                                    sms.putExtra("sms_body", payload);
-                                }
-                                startActivityForResult(sms, REQUEST_NATIVE_ACTIVITY);
-                            });
+                    if (payload == null || payload.trim().isEmpty()) {
+                        confirmExternalAction(
+                                "Mesaj taslağı oluştur?",
+                                "Alıcı: " + phoneNumber
+                                        + "\nSMS uygulamasında bir taslak açılacak; mesaj otomatik gönderilmeyecek.",
+                                () -> startActivityForResult(new Intent(Intent.ACTION_SENDTO,
+                                        Uri.fromParts("smsto", phoneNumber, null)), REQUEST_NATIVE_ACTIVITY));
+                        break;
+                    }
+                    if (!hasPermission(Manifest.permission.SEND_SMS)) {
+                        DeviceCommandRouter.Result pending = new DeviceCommandRouter.Result(
+                                action, phoneNumber, null, payload);
+                        requestDevicePermission(pending, REQUEST_DEVICE_SMS,
+                                new String[]{Manifest.permission.SEND_SMS}, "SMS gönderimi");
+                        return;
+                    }
+                    confirmDeviceAction(
+                            "Mesaj gönderilsin mi?",
+                            "Alıcı: " + phoneNumber + "\nMesaj:\n" + payload
+                                    + "\nOnaylarsan SMS gönderim isteği telefona iletilecek; teslimat doğrulanamaz.",
+                            "Gönder",
+                            DeviceCommandRouter.Action.COMPOSE_SMS,
+                            () -> sendDirectSms(phoneNumber, payload));
+                    break;
+                case SHARE_LOCATION:
+                case SEND_LOCATION_TO_CONTACT:
+                    executeDeviceAction(new DeviceCommandRouter.Result(action, phoneNumber, null, payload));
                     break;
                 case OPEN_APP:
                     confirmExternalAction(
@@ -1754,6 +2113,27 @@ public final class MainActivity extends Activity {
                 })
                 .setNegativeButton("İptal", (dialog, which) -> {
                     addMessage("BİLGİ", "İşlem iptal edildi.");
+                    resumeWakeWordServiceIfActive();
+                })
+                .show();
+    }
+
+    private void confirmDeviceAction(String title, String message, String positiveLabel,
+                                     DeviceCommandRouter.Action actionType, Runnable action) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(positiveLabel, (dialog, which) -> {
+                    try {
+                        action.run();
+                    } catch (Exception error) {
+                        Log.e("Cip", "Unable to perform confirmed device action " + actionType + ".", error);
+                        addMessage("Hata", DeviceActionErrorMapper.message(actionType, error));
+                        resumeWakeWordServiceIfActive();
+                    }
+                })
+                .setNegativeButton("İptal", (dialog, which) -> {
+                    addMessage("BİLGİ", "İşlem iptal edildi; arama veya mesaj gönderilmedi.");
                     resumeWakeWordServiceIfActive();
                 })
                 .show();
@@ -2325,6 +2705,32 @@ public final class MainActivity extends Activity {
             } else {
                 updateWakeStatus("Sürekli dinleme bildirimi için bildirim izni gerekli.");
             }
+        } else if (requestCode == REQUEST_DEVICE_CONTACTS
+                || requestCode == REQUEST_DEVICE_CALL
+                || requestCode == REQUEST_DEVICE_SMS
+                || requestCode == REQUEST_DEVICE_LOCATION) {
+            DeviceCommandRouter.Result pending = pendingDeviceAction;
+            pendingDeviceAction = null;
+            String requiredPermission = requestCode == REQUEST_DEVICE_CONTACTS
+                    ? Manifest.permission.READ_CONTACTS
+                    : requestCode == REQUEST_DEVICE_CALL
+                    ? Manifest.permission.CALL_PHONE
+                    : requestCode == REQUEST_DEVICE_SMS
+                    ? Manifest.permission.SEND_SMS
+                    : Manifest.permission.ACCESS_FINE_LOCATION;
+            if (!hasPermission(requiredPermission)) {
+                String label = requestCode == REQUEST_DEVICE_CONTACTS ? "Kişilere erişim"
+                        : requestCode == REQUEST_DEVICE_CALL ? "telefon araması"
+                        : requestCode == REQUEST_DEVICE_SMS ? "SMS/konum paylaşımı"
+                        : "kesin konum";
+                addMessage("Hata", label + " izni verilmedi; işlem yapılmadı.");
+                if (!shouldShowRequestPermissionRationale(requiredPermission)) {
+                    showAppPermissionSettings(label);
+                }
+                resumeWakeWordServiceIfActive();
+            } else if (pending != null) {
+                executeDeviceAction(pending);
+            }
         }
     }
 
@@ -2431,6 +2837,8 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         transferHandler.removeCallbacksAndMessages(null);
         assistantStatusHandler.removeCallbacksAndMessages(null);
+        cancelLocationRequest();
+        locationHandler.removeCallbacksAndMessages(null);
         if (isFinishing()) {
             deletePendingTransferDownload();
             deletePendingTransferUpload();

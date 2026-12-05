@@ -1,6 +1,7 @@
 import json
 import io
 import os
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -80,6 +81,41 @@ class AsistanYetenekTest(unittest.TestCase):
             "tool_use_id": "call-1",
             "content": "12 * 4 = 48",
         }])
+
+    def test_bagimsiz_arac_cagrilari_eszamanli_calistirilir_ve_sira_korunur(self):
+        rendezvous = threading.Barrier(2)
+        messages = SimpleNamespace(create=Mock(side_effect=[
+            SimpleNamespace(
+                stop_reason="tool_use",
+                content=[
+                    SimpleNamespace(type="tool_use", id="weather-1",
+                                    name="hava_durumu", input={"sehir": "Ankara"}),
+                    SimpleNamespace(type="tool_use", id="weather-2",
+                                    name="hava_durumu", input={"sehir": "İzmir"}),
+                ],
+            ),
+            self.text_response("İki şehir için hava durumu."),
+        ]))
+
+        def weather(name, place):
+            rendezvous.wait(timeout=2)
+            return f"{place} hava bilgisi"
+
+        with (
+            patch("voice_server.claude_istemci", return_value=SimpleNamespace(messages=messages)),
+            patch("voice_server.hava_cek", side_effect=lambda place: weather("hava", place)),
+        ):
+            response = voice_server.claude_cevap("Ankara ve İzmir hava durumunu karşılaştır.")
+
+        self.assertEqual(response, "İki şehir için hava durumu.")
+        results = messages.create.call_args_list[1].kwargs["messages"][-1]["content"]
+        self.assertEqual(
+            results,
+            [
+                {"type": "tool_result", "tool_use_id": "weather-1", "content": "Ankara hava bilgisi"},
+                {"type": "tool_result", "tool_use_id": "weather-2", "content": "İzmir hava bilgisi"},
+            ],
+        )
 
     def test_hava_araci_sorulan_yeri_kullanir(self):
         messages = SimpleNamespace(create=Mock(side_effect=[
