@@ -635,7 +635,7 @@ public final class MainActivity extends Activity {
                         openImagePicker();
                         break;
                     case 1:
-                        handleAssistantCommand("dosya seç");
+                        openDocumentPicker();
                         break;
                     case 2:
                         showTransferDialog();
@@ -679,13 +679,29 @@ public final class MainActivity extends Activity {
     }
 
     private void openImagePicker() {
+        openAssistantAttachmentPicker(
+                "image/*",
+                new String[]{"image/jpeg", "image/png"},
+                "Resim seçici");
+    }
+
+    private void openDocumentPicker() {
+        openAssistantAttachmentPicker(
+                "*/*",
+                new String[]{"application/pdf", "text/plain"},
+                "Belge seçici");
+    }
+
+    private void openAssistantAttachmentPicker(String type, String[] mimeTypes, String pickerName) {
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         picker.addCategory(Intent.CATEGORY_OPENABLE);
-        picker.setType("image/*");
+        picker.setType(type);
+        picker.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             startActivityForResult(picker, REQUEST_OPEN_FILE);
         } catch (Exception error) {
-            Toast.makeText(this, "Resim seçici açılamadı: " + error.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, pickerName + " açılamadı.", Toast.LENGTH_LONG).show();
         }
     }
 
